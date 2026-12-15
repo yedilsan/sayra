@@ -32,9 +32,10 @@ TOKENS_PATH = Path(
 CMUDICT_PATH = Path(os.environ.get("CMUDICT_PATH", HERE / "models" / "cmudict.dict"))
 THREADS = int(os.environ.get("ZIPA_THREADS", "0"))
 # Report a sound as wrong only when ZIPA gave the expected sound less than this
-# probability. 1.0 = every greedy mismatch (most mistakes, most false alarms). Pick a
-# value with the threshold table from eval/eval_speechocean762.py.
-ERROR_THRESHOLD = float(os.environ.get("ZIPA_ERROR_THRESHOLD", "1.0"))
+# probability. 1.0 = every greedy mismatch (most mistakes, most false alarms). 0.01 was
+# picked on speechocean762 test (zipa-cr-small-500k, 2026-12-15): children's false alarms
+# 21.3% -> 4.6%, recall of real mistakes 84.8% -> 41.7%, precision 9.3% -> 17.0%.
+ERROR_THRESHOLD = float(os.environ.get("ZIPA_ERROR_THRESHOLD", "0.01"))
 MAX_AUDIO_SECONDS = 15
 
 

@@ -216,11 +216,22 @@ stricter limit). To redo the tables from a saved run without the model:
 python eval/eval_speechocean762.py --rescore eval/results/zipa-cr-small-500k-test-details.jsonl
 ```
 
-Use it in the service with `ZIPA_ERROR_THRESHOLD` (default `1.0`, every mismatch):
+The service uses `ZIPA_ERROR_THRESHOLD=0.01` by default, picked this way on the test set with
+`zipa-cr-small-500k`:
+
+| Children (speechocean762 test) | Every mismatch (1.0) | Threshold 0.01 |
+|---|---|---|
+| Correctly said sounds flagged as wrong | 21.3% | 4.6% |
+| Real mistakes found | 84.8% | 41.7% |
+| Flagged sounds that really were wrong | 9.3% | 17.0% |
+| Sentence score vs experts (PCC) | 0.485 | 0.428 |
+
+Most flagged sounds are still not real mistakes, so the app should word per-sound feedback
+softly ("let's practise /ɹ/ again"), not as a verdict. To use another value:
 
 ```bash
-ZIPA_ERROR_THRESHOLD=0.05 uvicorn app:app --host 127.0.0.1 --port 8001
-# Windows PowerShell: $env:ZIPA_ERROR_THRESHOLD="0.05"; uvicorn app:app --host 127.0.0.1 --port 8001
+ZIPA_ERROR_THRESHOLD=1.0 uvicorn app:app --host 127.0.0.1 --port 8001
+# Windows PowerShell: $env:ZIPA_ERROR_THRESHOLD="1.0"; uvicorn app:app --host 127.0.0.1 --port 8001
 ```
 
 `/health` shows the threshold in use, and each sound in `alignment` reports `expectedProb` when
