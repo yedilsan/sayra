@@ -188,6 +188,11 @@ still has `accuracy`, `isCorrect`, `feedback` and `tips`, plus new fields `engin
 `heard`, `errors` and `alignment`; `transcript` holds the heard sounds in IPA. If the phone
 service is not running, the endpoint answers `503` instead of falling back to paid APIs.
 
+A silent recording is not scored. When the loudest 20 ms is quieter than about -50 dBFS (dead or
+wrong microphone input), or ZIPA hears no vowel in a word, the phone service answers
+`422 {"code": "no_speech"}`, the backend answers `422 {"code": "NO_SPEECH"}` and saves nothing,
+and the app asks to check the microphone and say the word again.
+
 **4. Measure accuracy on speechocean762.** speechocean762 is 5,000 English sentences, half of them
 by children aged 5–15, with every sound scored by five experts (CC BY 4.0, about 1.2 GB).
 

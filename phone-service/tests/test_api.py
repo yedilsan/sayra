@@ -23,9 +23,9 @@ class Fake:
         return list("▁wæbət")
 
 
-def tone_wav(seconds=1.0, rate=44100) -> bytes:
+def tone_wav(seconds=1.0, rate=44100, amplitude=0.3) -> bytes:
     t = np.arange(int(seconds * rate)) / rate
-    pcm = (0.3 * np.sin(2 * np.pi * 220 * t) * 32767).astype(np.int16)
+    pcm = (amplitude * np.sin(2 * np.pi * 220 * t) * 32767).astype(np.int16)
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
         w.setnchannels(1)
@@ -78,6 +78,7 @@ def test_analyze_endpoint(client):
     assert body["errors"][0] == {"index": 0, "expected": "ɹ", "heard": "w", "type": "substituted"}
     assert [p["ipa"] for p in body["expected"]] == ["ɹ", "æ", "b", "ə", "t"]
     assert client.fake.seen[0].size > 15000
+    assert body["heardSpeech"] is True
 
 
 def test_unknown_word_is_422(client):
@@ -96,6 +97,28 @@ def test_planned_language_is_422(client):
 def test_bad_audio_is_400(client):
     res = client.post("/analyze", data={"word": "rabbit"}, files={"audio": ("a.m4a", b"not audio", "audio/m4a")})
     assert res.status_code == 400
+
+
+def test_silent_recording_is_no_speech_not_a_score(client):
+    res = client.post(
+        "/analyze",
+        data={"word": "rabbit", "language": "EN"},
+        files={"audio": ("recording.webm", tone_wav(amplitude=0.0005), "audio/webm")},
+    )
+    assert res.status_code == 422
+    assert res.json()["detail"]["code"] == "no_speech"
+    assert res.json()["detail"]["reason"] == "too_quiet"
+
+
+def test_nothing_word_like_heard_is_no_speech(client):
+    client.fake.recognize = lambda samples: ["▁", "ʔ"]
+    res = client.post(
+        "/analyze",
+        data={"word": "rabbit", "language": "EN"},
+        files={"audio": ("recording.webm", tone_wav(), "audio/webm")},
+    )
+    assert res.status_code == 422
+    assert res.json()["detail"]["reason"] == "nothing_heard"
 
 
 def test_health(client):

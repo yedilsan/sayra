@@ -35,6 +35,7 @@ const zipaResult: PhoneAnalysis = {
   feedback: 'Nice try! The /ɹ/ sound came out like /w/.',
   tips: 'Pull your tongue back.',
   model: 'zipa-cr-small-500k/model.onnx',
+  heardSpeech: true,
 };
 
 function build(zipaLanguages: string | undefined) {

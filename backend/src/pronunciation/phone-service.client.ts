@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   ServiceUnavailableException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Lang } from '@prisma/client';
@@ -36,6 +37,18 @@ export interface PhoneAnalysis {
   feedback: string;
   tips: string;
   model: string;
+  heardSpeech: boolean;
+}
+
+/** Error code the app shows as "I couldn't hear you, check the microphone and try again". */
+export const NO_SPEECH = 'NO_SPEECH';
+
+function isNoSpeech(detail: unknown): boolean {
+  return (
+    typeof detail === 'object' &&
+    detail !== null &&
+    (detail as { code?: unknown }).code === 'no_speech'
+  );
 }
 
 const SERVICE_LANGUAGE: Record<Lang, string> = {
@@ -96,16 +109,20 @@ export class PhoneServiceClient {
       return (await response.json()) as PhoneAnalysis;
     }
 
-    const detail = await response
+    const raw = await response
       .json()
-      .then((body: { detail?: unknown }) =>
-        typeof body?.detail === 'string'
-          ? body.detail
-          : body?.detail == null
-            ? ''
-            : JSON.stringify(body.detail),
-      )
-      .catch(() => '');
+      .then((body: { detail?: unknown }) => body?.detail)
+      .catch(() => undefined);
+    if (response.status === 422 && isNoSpeech(raw)) {
+      // Silent recording or dead microphone: no score, nothing saved, ask to try again.
+      throw new UnprocessableEntityException({
+        statusCode: 422,
+        code: NO_SPEECH,
+        message: 'No speech heard in the recording. Check the microphone.',
+      });
+    }
+    const detail =
+      typeof raw === 'string' ? raw : raw == null ? '' : JSON.stringify(raw);
     if (response.status === 400 || response.status === 422) {
       throw new BadRequestException(
         detail || 'Pronunciation service rejected the request',

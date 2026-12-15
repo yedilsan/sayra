@@ -18,6 +18,7 @@ from sayra_phones.analyzer import UnknownWordError, analyze
 from sayra_phones.audio import load_audio
 from sayra_phones.languages import PLANNED, SUPPORTED, English, normalize_code
 from sayra_phones.recognizer import ZipaRecognizer
+from sayra_phones.speech import loudest_rms, too_quiet
 
 HERE = Path(__file__).resolve().parent
 logger = logging.getLogger("uvicorn.error")
@@ -42,6 +43,12 @@ ERROR_THRESHOLD = float(os.environ.get("ZIPA_ERROR_THRESHOLD", "0.01"))
 # When set, every request's audio and what ZIPA heard are saved in this folder.
 DEBUG_DIR = os.environ.get("PHONE_DEBUG_DIR")
 MAX_AUDIO_SECONDS = 15
+NO_SPEECH_MESSAGE = "No speech heard: the recording is silent or the microphone gives no signal."
+
+
+def no_speech(reason: str) -> HTTPException:
+    """422 the backend turns into "I couldn't hear you, try again" instead of a score."""
+    return HTTPException(422, {"code": "no_speech", "reason": reason, "message": NO_SPEECH_MESSAGE})
 
 
 @lru_cache(maxsize=1)
@@ -119,9 +126,21 @@ async def analyze_endpoint(
     except UnknownWordError as exc:
         raise HTTPException(422, str(exc)) from exc
     out = result.to_dict()
-    logger.info("%r: heard /%s/, score %s", word, " ".join(out["heard"]), out["score"])
+    quiet = too_quiet(samples)
+    logger.info(
+        "%r: heard /%s/, score %s, loudest %.4f%s",
+        word,
+        " ".join(out["heard"]),
+        out["score"],
+        loudest_rms(samples),
+        " (too quiet)" if quiet else "",
+    )
     if DEBUG_DIR:
         info = {"upload": debug.probe(data), **debug.describe(recognizer, samples), "result": out}
         saved = debug.save(Path(DEBUG_DIR), data, audio.filename or "", samples, word, info)
         logger.info("saved %s", saved)
+    if quiet:
+        raise no_speech("too_quiet")
+    if not result.heard_speech:
+        raise no_speech("nothing_heard")
     return out

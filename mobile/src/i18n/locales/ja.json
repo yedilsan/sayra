@@ -105,7 +105,8 @@
     "accuracy": "正確さ: {{accuracy}}%",
     "next": "次へ",
     "permissionDenied": "録音にはマイクの許可が必要です。",
-    "analyzeFailed": "録音を確認できませんでした。もう一度お試しください。"
+    "analyzeFailed": "録音を確認できませんでした。もう一度お試しください。",
+    "noSpeech": "声が聞こえませんでした。マイクを確認して、もう少し大きな声でもう一度言ってください。"
   },
   "therapists": {
     "title": "言語聴覚士",

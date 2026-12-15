@@ -37,6 +37,8 @@ class Analysis:
     tips: str
     model: str
     errors: list[dict] = field(default_factory=list)
+    # False when ZIPA heard nothing that could be the word (no sound, or no vowel in a word).
+    heard_speech: bool = True
 
     def to_dict(self) -> dict:
         return {
@@ -53,6 +55,7 @@ class Analysis:
             "feedback": self.feedback,
             "tips": self.tips,
             "model": self.model,
+            "heardSpeech": self.heard_speech,
         }
 
 
@@ -63,6 +66,17 @@ def score_alignment(alignment: list[AlignedPhone], expected_count: int, is_sound
     correct = sum(1 for a in alignment if a.status == "correct")
     inserted = 0 if is_sound else sum(1 for a in alignment if a.status == "inserted")
     return round(100.0 * correct / (expected_count + inserted), 1)
+
+
+def heard_speech(lang: Language, segments: list, is_sound: bool) -> bool:
+    """Something word-like was heard: any sound for a single-sound target, else a vowel.
+
+    Noise and breathing come out as nothing, a glottal stop or a lone consonant; every
+    English word has a vowel, so a word with none heard is treated as not said.
+    """
+    if not segments:
+        return False
+    return is_sound or any(lang.symbol_is_vowel(s.base) for s in segments)
 
 
 def _feedback(lang: Language, word: str, alignment: list[AlignedPhone], heard_any: bool) -> tuple[str, str]:
@@ -106,13 +120,14 @@ def analyze(
     else:
         segments = merge_tokens(recognizer.recognize(samples))
         alignment = align(lang, entry.phones, segments)
-    score = score_alignment(alignment, len(entry.phones), entry.is_sound)
+    spoke = heard_speech(lang, segments, entry.is_sound)
+    score = score_alignment(alignment, len(entry.phones), entry.is_sound) if spoke else 0.0
     errors = [
         {"index": a.index, "expected": a.expected_ipa, "heard": a.heard, "type": a.status}
         for a in alignment
         if a.status in ("substituted", "deleted")
     ]
-    feedback, tips = _feedback(lang, word, alignment, bool(segments))
+    feedback, tips = _feedback(lang, word, alignment, spoke)
     return Analysis(
         word=word,
         language=lang.code,
@@ -121,9 +136,10 @@ def analyze(
         heard=[s.ipa for s in segments],
         alignment=alignment,
         score=score,
-        is_correct=bool(segments) and not errors,
+        is_correct=spoke and not errors,
         feedback=feedback,
         tips=tips,
         model=recognizer.name,
         errors=errors,
+        heard_speech=spoke,
     )

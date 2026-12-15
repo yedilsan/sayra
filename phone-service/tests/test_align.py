@@ -122,6 +122,24 @@ def test_nothing_heard(en):
     assert not result.is_correct
     assert result.score == 0.0
     assert "couldn't hear" in result.feedback
+    assert result.heard_speech is False
+
+
+def test_noise_without_a_vowel_is_not_speech(en):
+    # Breathing or a click comes out as a glottal stop or a lone consonant.
+    result = run(en, "yellow", "ʔ")
+    assert result.heard_speech is False
+    assert result.score == 0.0 and not result.is_correct
+    assert "couldn't hear" in result.feedback
+
+
+def test_a_word_with_a_vowel_is_speech(en):
+    assert run(en, "yellow", "jɛloʊ").heard_speech is True
+    assert run(en, "yellow", "jɛ").heard_speech is True
+
+
+def test_single_sound_target_needs_no_vowel(en):
+    assert run(en, "r", "ɹ").heard_speech is True
 
 
 def test_unknown_word(en):
