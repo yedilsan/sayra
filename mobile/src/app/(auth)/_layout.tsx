@@ -7,7 +7,7 @@ export default function AuthLayout() {
   const preferredLang = useLanguageStore((state) => state.preferredLang);
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       {/* First launch: pick a language before anything else, so the auth screens are readable. */}
       <Stack.Protected guard={preferredLang === null}>
         <Stack.Screen name="choose-language" />

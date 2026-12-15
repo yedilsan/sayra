@@ -4,11 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { Icon } from '@/components/Icon';
+import { Mascot } from '@/components/Mascot';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SpeechBubble } from '@/components/SpeechBubble';
 import { DEFAULT_EXERCISE_DURATION_SECONDS } from '@/constants/exercises';
 import { useCompleteExercise, useExercisesByType, useExerciseTypes } from '@/hooks/useExercises';
 import { useAuthStore } from '@/store/auth-store';
-import { colors, fontFamily, fontSize, radii, shadows, spacing } from '@/theme';
+import { colors, radii, spacing, type } from '@/theme';
 import { pickLocalized } from '@/utils/localized';
 
 export default function ExerciseDetailScreen() {
@@ -27,7 +31,7 @@ export default function ExerciseDetailScreen() {
   if (exercisesQuery.isPending) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color={colors.textMuted} />
+        <ActivityIndicator color={colors.primary} />
       </View>
     );
   }
@@ -53,18 +57,32 @@ export default function ExerciseDetailScreen() {
       ) : null}
 
       {instruction ? (
-        <View style={styles.card}>
-          <Text style={styles.cardLabel}>{t('exercises.howToPractice')}</Text>
+        <Card style={styles.card}>
+          <View style={styles.cardLabelRow}>
+            <Icon name="clock" size={18} color={colors.primary} />
+            <Text style={styles.cardLabel}>{t('exercises.howToPractice')}</Text>
+          </View>
           <Text style={styles.cardText}>{instruction}</Text>
-        </View>
+        </Card>
       ) : null}
 
       {description && description !== instruction ? (
         <Text style={styles.description}>{description}</Text>
       ) : null}
 
+      {isCompleted ? (
+        <View style={styles.praiseRow}>
+          <Mascot mood="cheer" size={76} />
+          <SpeechBubble style={styles.praiseBubble}>
+            <Text style={styles.praiseText}>{t('exercises.completed')}</Text>
+          </SpeechBubble>
+        </View>
+      ) : null}
+
       <Button
+        variant="kid"
         label={isCompleted ? t('exercises.completed') : t('exercises.markComplete')}
+        icon={isCompleted ? <Icon name="check" size={22} color={colors.ink} /> : undefined}
         onPress={() =>
           completeExercise.mutate({
             exerciseId: exercise.id,
@@ -84,47 +102,52 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
+    backgroundColor: colors.bg,
   },
   content: {
     flexGrow: 1,
     paddingHorizontal: spacing.screenX,
-    paddingTop: spacing.xxl,
-    paddingBottom: spacing.huge,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xxl + 56,
+    gap: spacing.md,
   },
   media: {
     width: '100%',
     aspectRatio: 16 / 9,
-    borderRadius: radii.xxl,
-    backgroundColor: colors.borderLight,
-    marginBottom: spacing.xxl,
+    borderRadius: radii.lg,
+    backgroundColor: colors.primarySoft,
   },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: radii.xxl,
-    padding: spacing.xxl,
-    ...shadows.card,
+    gap: 8,
+  },
+  cardLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   cardLabel: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.sm,
-    color: colors.textFaint,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: spacing.sm,
+    ...type.caption,
+    color: colors.primary,
   },
   cardText: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.xl,
-    color: colors.text,
-    lineHeight: 22,
+    ...type.body,
+    color: colors.ink,
   },
   description: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.lg,
-    color: colors.textMuted,
-    lineHeight: 20,
-    marginTop: spacing.xxl,
+    ...type.body,
+    color: colors.inkMuted,
+  },
+  praiseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  praiseBubble: {
+    flex: 1,
+  },
+  praiseText: {
+    ...type.h2,
+    color: colors.success,
   },
   completeButton: {
     marginTop: 'auto',

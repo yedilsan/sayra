@@ -1,11 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, fontFamily, fontSize, spacing } from '@/theme';
+import { colors, type } from '@/theme';
 import type { WeekdayBucket } from '@/utils/weekly-activity';
 
-const MAX_BAR_HEIGHT = 52;
-const MIN_BAR_HEIGHT = 6;
+const MAX_BAR_HEIGHT = 96;
+const MIN_BAR_HEIGHT = 8;
 
+/** Practice sessions per day for the last week. Days with practice are solid turquoise. */
 export function WeeklyBarChart({ buckets }: { buckets: WeekdayBucket[] }) {
   const max = Math.max(...buckets.map((bucket) => bucket.count), 1);
 
@@ -14,17 +15,18 @@ export function WeeklyBarChart({ buckets }: { buckets: WeekdayBucket[] }) {
       {buckets.map((bucket) => {
         const height =
           bucket.count > 0
-            ? Math.max(MIN_BAR_HEIGHT, Math.round((bucket.count / max) * MAX_BAR_HEIGHT))
+            ? Math.max(MIN_BAR_HEIGHT * 2, Math.round((bucket.count / max) * MAX_BAR_HEIGHT))
             : MIN_BAR_HEIGHT;
+        const isToday = bucket.offset === buckets.length - 1;
         return (
           <View key={bucket.offset} style={styles.column}>
             <View
               style={[
                 styles.bar,
-                { height, backgroundColor: bucket.count > 0 ? colors.tabs.exercises : colors.barEmpty },
+                { height, backgroundColor: bucket.count > 0 ? colors.primary : colors.primarySoft },
               ]}
             />
-            <Text style={styles.label}>{bucket.label}</Text>
+            <Text style={[styles.label, isToday && styles.labelToday]}>{bucket.label}</Text>
           </View>
         );
       })}
@@ -37,20 +39,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    height: MAX_BAR_HEIGHT + 24,
+    height: MAX_BAR_HEIGHT + 28,
   },
   column: {
     flex: 1,
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: 8,
   },
   bar: {
-    width: '60%',
-    borderRadius: 4,
+    width: 28,
+    borderRadius: 8,
   },
   label: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.sm,
-    color: colors.textFaint,
+    ...type.caption,
+    color: colors.inkFaint,
+  },
+  labelToday: {
+    color: colors.ink,
   },
 });

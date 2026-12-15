@@ -1,24 +1,35 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, fontFamily, fontSize, spacing } from '@/theme';
+import { IconButton } from '@/components/IconButton';
+import { colors, type } from '@/theme';
 
 interface ScreenHeaderProps {
-  backLabel: string;
-  title: string;
+  /** Small caption next to the back button (usually the parent screen's name). */
+  backLabel?: string;
+  title?: string;
   subtitle?: string;
+  /** Rendered under the back row, e.g. a progress bar. */
+  accessory?: ReactNode;
 }
 
-export function ScreenHeader({ backLabel, title, subtitle }: ScreenHeaderProps) {
+export function ScreenHeader({ backLabel, title, subtitle, accessory }: ScreenHeaderProps) {
+  const { t } = useTranslation();
+
   return (
     <View style={styles.wrapper}>
-      <Pressable onPress={() => router.back()} hitSlop={10} style={styles.backButton}>
-        <Text style={styles.backLabel} numberOfLines={1}>
-          {'‹ '}
-          {backLabel}
-        </Text>
-      </Pressable>
-      <Text style={styles.title}>{title}</Text>
+      <View style={styles.navRow}>
+        <IconButton icon="arrow-left" onPress={() => router.back()} accessibilityLabel={t('common.back')} />
+        {backLabel ? (
+          <Text style={styles.backLabel} numberOfLines={1}>
+            {backLabel}
+          </Text>
+        ) : null}
+      </View>
+      {accessory}
+      {title ? <Text style={styles.title}>{title}</Text> : null}
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
     </View>
   );
@@ -26,26 +37,26 @@ export function ScreenHeader({ backLabel, title, subtitle }: ScreenHeaderProps) 
 
 const styles = StyleSheet.create({
   wrapper: {
-    marginBottom: spacing.huge,
+    gap: 12,
+    marginBottom: 20,
   },
-  backButton: {
-    alignSelf: 'flex-start',
-    marginBottom: spacing.lg,
+  navRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   backLabel: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.xl,
-    color: colors.textMuted,
+    ...type.bodyStrong,
+    color: colors.inkMuted,
+    flex: 1,
   },
   title: {
-    fontFamily: fontFamily.black,
-    fontSize: fontSize['6xl'],
-    color: colors.text,
+    ...type.h1,
+    color: colors.ink,
   },
   subtitle: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.lg,
-    color: colors.textMuted,
-    marginTop: 2,
+    ...type.body,
+    color: colors.inkMuted,
+    marginTop: -6,
   },
 });

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -8,7 +9,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { colors, radii } from '@/theme';
+import { Icon } from '@/components/Icon';
+import { colors, shadows } from '@/theme';
 
 export type RecordPhase = 'idle' | 'recording' | 'analyzing' | 'result';
 
@@ -38,43 +40,61 @@ function PulsingDot({ delay }: { delay: number }) {
 }
 
 export function RecordButton({ phase, onPress }: RecordButtonProps) {
+  const { t } = useTranslation();
   const disabled = phase === 'analyzing' || phase === 'result';
 
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      style={[
-        styles.button,
-        phase === 'recording' && styles.buttonRecording,
-        phase === 'result' && styles.buttonDimmed,
-      ]}
-    >
-      {phase === 'analyzing' ? (
-        <View style={styles.dotsRow}>
-          <PulsingDot delay={0} />
-          <PulsingDot delay={150} />
-          <PulsingDot delay={300} />
-        </View>
-      ) : phase === 'recording' ? (
-        <View style={styles.stopGlyph} />
-      ) : (
-        <View style={styles.recordGlyph} />
-      )}
-    </Pressable>
+    <View style={[styles.halo, phase === 'recording' && styles.haloRecording]}>
+      <Pressable
+        onPress={onPress}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={
+          phase === 'recording' ? t('pronunciation.listening') : t('pronunciation.tapToRecord')
+        }
+        accessibilityState={{ disabled, busy: phase === 'analyzing' }}
+        style={({ pressed }) => [
+          styles.button,
+          phase === 'recording' && styles.buttonRecording,
+          phase === 'result' && styles.buttonDimmed,
+          pressed && styles.buttonPressed,
+        ]}
+      >
+        {phase === 'analyzing' ? (
+          <View style={styles.dotsRow}>
+            <PulsingDot delay={0} />
+            <PulsingDot delay={150} />
+            <PulsingDot delay={300} />
+          </View>
+        ) : phase === 'recording' ? (
+          <Icon name="stop" size={32} color={colors.white} />
+        ) : (
+          <Icon name="mic" size={36} color={colors.white} />
+        )}
+      </Pressable>
+    </View>
   );
 }
 
-const SIZE = 64;
+const SIZE = 88;
 
 const styles = StyleSheet.create({
+  halo: {
+    padding: 10,
+    borderRadius: (SIZE + 20) / 2,
+    backgroundColor: colors.primarySoft,
+  },
+  haloRecording: {
+    backgroundColor: colors.kid.coral.soft,
+  },
   button: {
     width: SIZE,
     height: SIZE,
-    borderRadius: radii.circle,
-    backgroundColor: colors.text,
+    borderRadius: SIZE / 2,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    ...shadows.primaryButton,
   },
   buttonRecording: {
     backgroundColor: colors.error,
@@ -82,26 +102,17 @@ const styles = StyleSheet.create({
   buttonDimmed: {
     opacity: 0.35,
   },
-  recordGlyph: {
-    width: 22,
-    height: 22,
-    borderRadius: radii.circle,
-    backgroundColor: colors.white,
-  },
-  stopGlyph: {
-    width: 20,
-    height: 20,
-    borderRadius: 4,
-    backgroundColor: colors.white,
+  buttonPressed: {
+    transform: [{ scale: 0.96 }],
   },
   dotsRow: {
     flexDirection: 'row',
-    gap: 5,
+    gap: 6,
   },
   dot: {
-    width: 8,
-    height: 8,
-    borderRadius: radii.circle,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
     backgroundColor: colors.white,
   },
 });
