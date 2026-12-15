@@ -51,7 +51,7 @@ sys.path.insert(0, str(HERE.parent))
 
 from sayra_phones.align import align
 from sayra_phones.audio import load_audio
-from sayra_phones.confidence import annotate, keep_error
+from sayra_phones.confidence import annotate, keep_error, word_was_heard
 from sayra_phones.languages.en import PHONE_IPA, English
 from sayra_phones.phones import merge_tokens, merge_tokens_with_spans
 
@@ -222,6 +222,8 @@ def run_one(utt: Utterance, lang: English, recognizer, oracle: bool) -> dict:
 def with_threshold(r: dict, threshold: float) -> dict:
     """The same result with mistakes ZIPA was unsure about counted as correct."""
     probs = r.get("expectedProb") or [None] * len(r["predicted"])
+    if not word_was_heard(r["predicted"]):
+        return r
     predicted = [
         status if status not in ("substituted", "deleted") or keep_error(status, p, threshold) else "correct"
         for status, p in zip(r["predicted"], probs)

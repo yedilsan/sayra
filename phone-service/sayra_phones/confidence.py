@@ -23,20 +23,30 @@ from .languages.base import Language
 
 # Extra frames on each side of a heard sound. ZIPA outputs one frame per 40 ms.
 PAD_FRAMES = 1
+# A missing sound is looked for at most this many frames from its heard neighbours, so
+# that silence before or after a word cannot "find" it somewhere far away.
+GAP_FRAMES = 4
 ERROR_STATUSES = ("substituted", "deleted")
+MATCHED_STATUSES = ("correct", "substituted")
 
 
-def _window(a: AlignedPhone, seg_spans: list[tuple[int, int]], frames: int) -> tuple[int, int]:
+def _window(a: AlignedPhone, seg_spans: list[tuple[int, int]], frames: int) -> tuple[int, int] | None:
     """First and last frame (inclusive) where the expected phone should be."""
     start, end = a.seg_start, a.seg_end
-    if start is None or end is None:
-        return 0, frames - 1
+    if start is None or end is None or not seg_spans:
+        return None
     if end > start:  # matched to heard sounds
         lo = seg_spans[start][0] - PAD_FRAMES
         hi = seg_spans[end - 1][1] + PAD_FRAMES
-    else:  # deleted: the gap between the neighbouring heard sounds
-        lo = seg_spans[start - 1][1] if start > 0 else 0
-        hi = seg_spans[start][0] if start < len(seg_spans) else frames - 1
+    else:  # deleted: the gap next to the neighbouring heard sounds, kept short
+        prev_end = seg_spans[start - 1][1] if start > 0 else None
+        next_start = seg_spans[start][0] if start < len(seg_spans) else None
+        if prev_end is None:
+            lo, hi = next_start - GAP_FRAMES, next_start
+        elif next_start is None:
+            lo, hi = prev_end, prev_end + GAP_FRAMES
+        else:
+            lo, hi = prev_end, min(next_start, prev_end + 2 * GAP_FRAMES)
     lo, hi = max(0, lo), min(frames - 1, hi)
     return (lo, hi) if lo <= hi else (hi, lo)
 
@@ -58,14 +68,28 @@ def annotate(
         ids = sorted({symbol_ids[s] for s in lang.accepted_symbols(a.expected) if s in symbol_ids})
         if not ids:
             continue
-        lo, hi = _window(a, seg_spans, frames)
+        window = _window(a, seg_spans, frames)
+        if window is None:
+            continue
+        lo, hi = window
         probs = np.exp(log_probs[lo : hi + 1, ids]).sum(axis=1)
         a.expected_prob = float(min(1.0, probs.max()))
 
 
+def word_was_heard(statuses: list[str]) -> bool:
+    """At least half of the expected sounds were matched to something ZIPA heard.
+
+    Otherwise the child most likely said nothing or another word, and no mistake is
+    forgiven: silence must never score 100 %.
+    """
+    expected = [s for s in statuses if s != "inserted"]
+    matched = sum(1 for s in expected if s in MATCHED_STATUSES)
+    return bool(expected) and 2 * matched >= len(expected)
+
+
 def apply_threshold(alignment: list[AlignedPhone], threshold: float) -> list[AlignedPhone]:
     """Copy of the alignment where unsure mistakes count as correct."""
-    if threshold >= 1.0:
+    if threshold >= 1.0 or not word_was_heard([a.status for a in alignment]):
         return list(alignment)
     out = []
     for a in alignment:

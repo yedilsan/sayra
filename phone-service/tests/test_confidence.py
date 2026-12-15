@@ -96,3 +96,23 @@ def test_deleted_phone_looks_in_the_gap(en):
     assert [e["type"] for e in kept.errors] == ["deleted"]
     dropped = analyze(en, FakeDecoder(lp), np.zeros(16000, dtype=np.float32), "rabbit", error_threshold=0.001)
     assert not dropped.errors
+
+
+def test_silence_with_a_little_noise_is_not_a_perfect_score(en):
+    # Long silence, one noise blip, and the model giving r/æ/b 2 % here and there.
+    rows = [{} for _ in range(40)]
+    rows[5] = {"ɹ": 0.02}
+    rows[15] = {"ʔ": 0.9}
+    rows[25] = {"æ": 0.02, "b": 0.02, "ə": 0.02, "t": 0.02}
+    result = analyze(en, FakeDecoder(frames(*rows)), np.zeros(16000, dtype=np.float32), "rabbit",
+                     error_threshold=0.01)
+    assert not result.is_correct
+    assert result.score < 50  # the glottal blip may count as the final t
+
+
+def test_missing_sound_is_not_found_far_away(en):
+    # "rabbi" + a long pause; the t only shows up 2 s later in background noise.
+    rows = [{"ɹ": 0.9}, {"æ": 0.9}, {"b": 0.9}, {"ə": 0.9}] + [{} for _ in range(50)] + [{"t": 0.05}, {}]
+    result = analyze(en, FakeDecoder(frames(*rows)), np.zeros(16000, dtype=np.float32), "rabbit",
+                     error_threshold=0.01)
+    assert [e["type"] for e in result.errors] == ["deleted"]
