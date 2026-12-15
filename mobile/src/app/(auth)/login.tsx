@@ -1,9 +1,9 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,11 +13,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import * as authApi from '@/api/auth';
 import { Button } from '@/components/Button';
+import { Icon, type IconName } from '@/components/Icon';
+import { Mascot } from '@/components/Mascot';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { TextField } from '@/components/TextField';
+import { setAppLanguage, SUPPORTED_LANGS } from '@/i18n';
 import { useAuthStore } from '@/store/auth-store';
 import { useLanguageStore } from '@/store/language-store';
-import { colors, fontFamily, fontSize, radii, spacing, textStyle } from '@/theme';
+import { colors, radii, shadows, spacing, type } from '@/theme';
 import {
   type AuthField,
   type FieldErrors,
@@ -32,6 +35,7 @@ export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const setSession = useAuthStore((state) => state.setSession);
   const preferredLang = useLanguageStore((state) => state.preferredLang);
+  const setPreferredLang = useLanguageStore((state) => state.setPreferredLang);
 
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
@@ -58,6 +62,14 @@ export default function LoginScreen() {
     setMode(nextMode);
     setFieldErrors({});
     setFormError(null);
+  }
+
+  /** The language pill cycles through the supported languages. */
+  function handleNextLanguage() {
+    const current = preferredLang ?? SUPPORTED_LANGS[0];
+    const next = SUPPORTED_LANGS[(SUPPORTED_LANGS.indexOf(current) + 1) % SUPPORTED_LANGS.length];
+    setPreferredLang(next);
+    setAppLanguage(next);
   }
 
   async function handleSubmit() {
@@ -102,18 +114,32 @@ export default function LoginScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingTop: insets.top + spacing.huge, paddingBottom: insets.bottom + spacing.huge },
+          { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + spacing.xl },
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <LinearGradient colors={colors.gradient} style={styles.logo}>
-          <Text style={styles.logoText}>Ra</Text>
-        </LinearGradient>
+        <Pressable
+          onPress={handleNextLanguage}
+          disabled={loading}
+          accessibilityRole="button"
+          accessibilityLabel={t('profile.interfaceLanguage')}
+          style={({ pressed }) => [styles.langPill, pressed && styles.pressed]}
+        >
+          <Icon name="globe" size={16} color={colors.inkMuted} />
+          <Text style={styles.langPillText}>{preferredLang ?? SUPPORTED_LANGS[0]}</Text>
+        </Pressable>
 
-        <Text style={styles.appName}>{t('app.name')}</Text>
-        <Text style={styles.tagline}>{t('app.tagline')}</Text>
+        <View style={styles.hero}>
+          <Mascot mood="happy" size={104} />
+          <Text style={styles.appName}>{t('app.name')}</Text>
+          <Text style={styles.tagline}>{t('app.tagline')}</Text>
+          <View style={styles.trustRow}>
+            <TrustPill icon="shield-check" label={t('auth.trustData')} />
+            <TrustPill icon="stethoscope" label={t('auth.trustMethods')} />
+          </View>
+        </View>
 
-        <View style={styles.segmented}>
+        <View style={styles.formCard}>
           <SegmentedControl
             value={mode}
             onChange={handleChangeMode}
@@ -122,11 +148,11 @@ export default function LoginScreen() {
               { label: t('auth.signUp'), value: 'signup' },
             ]}
           />
-        </View>
 
-        <View style={styles.form}>
           {mode === 'signup' ? (
             <TextField
+              label={t('auth.parentName')}
+              icon="user"
               value={name}
               onChangeText={(value) => {
                 setName(value);
@@ -141,12 +167,14 @@ export default function LoginScreen() {
           ) : null}
 
           <TextField
+            label={t('auth.email')}
+            icon="mail"
             value={email}
             onChangeText={(value) => {
               setEmail(value);
               clearFieldError('email');
             }}
-            placeholder={t('auth.email')}
+            placeholder="name@example.com"
             autoCapitalize="none"
             autoCorrect={false}
             autoComplete="email"
@@ -156,12 +184,14 @@ export default function LoginScreen() {
           />
 
           <TextField
+            label={t('auth.password')}
+            icon="lock"
             value={password}
             onChangeText={(value) => {
               setPassword(value);
               clearFieldError('password');
             }}
-            placeholder={t('auth.password')}
+            placeholder="••••••••"
             secureTextEntry
             autoComplete={mode === 'signup' ? 'new-password' : 'password'}
             error={fieldErrors.password}
@@ -179,7 +209,6 @@ export default function LoginScreen() {
             onPress={handleSubmit}
             loading={loading}
             disabled={loading}
-            style={styles.submit}
           />
         </View>
 
@@ -189,6 +218,7 @@ export default function LoginScreen() {
           </Text>
           <Text
             style={styles.switchLink}
+            accessibilityRole="button"
             onPress={() => !loading && handleChangeMode(mode === 'login' ? 'signup' : 'login')}
           >
             {mode === 'login' ? t('auth.signUp') : t('auth.logIn')}
@@ -199,69 +229,102 @@ export default function LoginScreen() {
   );
 }
 
+function TrustPill({ icon, label }: { icon: IconName; label: string }) {
+  return (
+    <View style={styles.trustPill}>
+      <Icon name={icon} size={16} color={colors.primaryDark} />
+      <Text style={styles.trustText}>{label}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.bg,
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.formX,
+    paddingHorizontal: spacing.screenX,
+    gap: spacing.xl,
   },
-  logo: {
-    width: 64,
-    height: 64,
-    borderRadius: radii.huge,
+  pressed: {
+    opacity: 0.8,
+  },
+  langPill: {
+    alignSelf: 'flex-end',
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
-  logoText: {
-    ...textStyle('black', fontSize['5xl']),
-    color: colors.white,
+  langPillText: {
+    ...type.caption,
+    color: colors.ink,
+  },
+  hero: {
+    alignItems: 'center',
+    gap: 6,
   },
   appName: {
-    ...textStyle('black', fontSize['7xl']),
-    color: colors.text,
-    textAlign: 'center',
-    marginTop: spacing.xxl,
+    ...type.display,
+    color: colors.primaryDark,
   },
   tagline: {
-    ...textStyle('semiBold', fontSize.lg),
-    color: colors.textMuted,
+    ...type.body,
+    color: colors.inkMuted,
     textAlign: 'center',
-    marginTop: spacing.xs,
-    marginBottom: spacing.huge,
+    maxWidth: 300,
   },
-  segmented: {
-    marginBottom: spacing.xxl,
+  trustRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 8,
   },
-  form: {
-    gap: spacing.lg,
+  trustPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.primarySoft,
   },
-  submit: {
-    marginTop: spacing.xs,
+  trustText: {
+    ...type.caption,
+    color: colors.primaryDark,
+  },
+  formCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    paddingHorizontal: 16,
+    paddingVertical: 20,
+    gap: 16,
+    ...shadows.card,
   },
   formError: {
-    fontFamily: fontFamily.bold,
-    fontSize: fontSize.md,
+    ...type.caption,
     color: colors.error,
     textAlign: 'center',
   },
   switchRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: spacing.huge,
+    flexWrap: 'wrap',
   },
   switchPrompt: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.lg,
-    color: colors.textMuted,
+    ...type.body,
+    color: colors.inkMuted,
   },
   switchLink: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.lg,
-    color: colors.tabs.aac,
+    ...type.bodyStrong,
+    color: colors.primary,
   },
 });

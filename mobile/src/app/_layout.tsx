@@ -21,7 +21,7 @@ import { useAppGate } from '@/hooks/useAppGate';
 import { setAppLanguage } from '@/i18n';
 import { useAuthStore } from '@/store/auth-store';
 import { useLanguageStore } from '@/store/language-store';
-import { colors, fontFamily, fontSize } from '@/theme';
+import { colors, type } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -37,7 +37,7 @@ const queryClient = new QueryClient({
 function FullScreenLoader() {
   return (
     <View style={styles.centered}>
-      <ActivityIndicator color={colors.text} />
+      <ActivityIndicator color={colors.primary} />
     </View>
   );
 }
@@ -144,9 +144,8 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   errorText: {
-    fontFamily: fontFamily.bold,
-    fontSize: fontSize.xl,
-    color: colors.text,
+    ...type.bodyStrong,
+    color: colors.ink,
     textAlign: 'center',
   },
   retryButton: {

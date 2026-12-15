@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { ChildFormBody } from '@/components/ChildFormBody';
+import { IconButton } from '@/components/IconButton';
 import { useAddChildForm } from '@/hooks/useAddChildForm';
-import { colors, fontFamily, fontSize, spacing, textStyle } from '@/theme';
+import { colors, spacing, type } from '@/theme';
 
 export default function AddChildModal() {
   const { t } = useTranslation();
@@ -19,20 +20,21 @@ export default function AddChildModal() {
 
   return (
     <ScrollView
+      style={styles.screen}
       contentContainerStyle={[
         styles.content,
-        { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.huge },
+        { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + spacing.xl },
       ]}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.closeButton}>{'✕'}</Text>
-        </Pressable>
+      <View style={styles.closeRow}>
+        <IconButton icon="x" onPress={() => router.back()} accessibilityLabel={t('common.cancel')} />
       </View>
 
-      <Text style={styles.title}>{t('onboarding.addChildTitle')}</Text>
-      <Text style={styles.subtitle}>{t('onboarding.addChildSubtitle')}</Text>
+      <View style={styles.header}>
+        <Text style={styles.title}>{t('onboarding.addChildTitle')}</Text>
+        <Text style={styles.subtitle}>{t('onboarding.addChildSubtitle')}</Text>
+      </View>
 
       <ChildFormBody
         name={form.name}
@@ -53,33 +55,30 @@ export default function AddChildModal() {
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.bg,
+  },
   content: {
     flexGrow: 1,
-    paddingHorizontal: spacing.formX,
+    paddingHorizontal: spacing.screenX,
+    gap: spacing.xl,
+  },
+  closeRow: {
+    alignItems: 'flex-end',
   },
   header: {
-    alignItems: 'flex-end',
-    marginBottom: spacing.md,
-  },
-  closeButton: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize['4xl'],
-    color: colors.textMuted,
+    gap: 6,
   },
   title: {
-    ...textStyle('black', fontSize['7xl']),
-    color: colors.text,
-    textAlign: 'center',
+    ...type.h1,
+    color: colors.ink,
   },
   subtitle: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.lg,
-    color: colors.textMuted,
-    textAlign: 'center',
-    marginTop: spacing.xs,
-    marginBottom: spacing.huge,
+    ...type.body,
+    color: colors.inkMuted,
   },
   submit: {
-    marginTop: spacing.huge,
+    marginTop: 'auto',
   },
 });

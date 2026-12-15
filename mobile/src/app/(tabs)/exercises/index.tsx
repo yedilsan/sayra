@@ -1,44 +1,92 @@
 import { router } from 'expo-router';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { ListCard } from '@/components/ListCard';
+import { Card } from '@/components/Card';
+import { CategoryTile } from '@/components/CategoryTile';
+import { ErrorState } from '@/components/ErrorState';
+import { Mascot } from '@/components/Mascot';
+import { ProgressBar } from '@/components/ProgressBar';
+import { SpeechBubble } from '@/components/SpeechBubble';
+import { Stars } from '@/components/Stars';
+import { DAILY_GOAL, getExerciseVisual } from '@/constants/exercise-visuals';
+import { useActiveChild } from '@/hooks/useActiveChild';
 import { useExerciseTypes } from '@/hooks/useExercises';
+import { useProgressSessions } from '@/hooks/useProgress';
 import { useAuthStore } from '@/store/auth-store';
-import { colors, fontFamily, fontSize, spacing } from '@/theme';
+import { colors, spacing, type } from '@/theme';
 import { pickLocalized } from '@/utils/localized';
-import { getTint } from '@/utils/tint';
+
+function isToday(iso: string): boolean {
+  const date = new Date(iso);
+  const now = new Date();
+  return (
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  );
+}
 
 export default function ExerciseTypesScreen() {
   const { t } = useTranslation();
   const lang = useAuthStore((state) => state.user?.language ?? 'EN');
   const typesQuery = useExerciseTypes();
+  const activeChild = useActiveChild();
+  const sessionsQuery = useProgressSessions(activeChild?.id ?? null);
+
+  const doneToday = useMemo(
+    () => (sessionsQuery.data ?? []).filter((session) => isToday(session.occurredAt)).length,
+    [sessionsQuery.data],
+  );
+  const goalDone = Math.min(doneToday, DAILY_GOAL);
+
+  const types = typesQuery.data ?? [];
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{t('exercises.title')}</Text>
-      <Text style={styles.subtitle}>{t('exercises.subtitle')}</Text>
+      <View style={styles.hero}>
+        <View style={styles.heroText}>
+          <Text style={styles.title}>
+            {activeChild ? t('exercises.greeting', { name: activeChild.name }) : t('exercises.title')}
+          </Text>
+          <SpeechBubble tone="sun" tail="topRight">
+            <Text style={styles.bubbleText}>{t('exercises.subtitle')}</Text>
+          </SpeechBubble>
+        </View>
+        <Mascot mood="talking" size={92} />
+      </View>
+
+      <Card style={styles.goalCard}>
+        <View style={styles.goalHeader}>
+          <Text style={styles.goalTitle}>{t('exercises.dailyGoal')}</Text>
+          <Text style={styles.goalCount}>
+            {t('exercises.dailyGoalCount', { done: goalDone, total: DAILY_GOAL })}
+          </Text>
+        </View>
+        <ProgressBar value={goalDone / DAILY_GOAL} />
+        <Stars earned={goalDone} total={DAILY_GOAL} />
+      </Card>
 
       {typesQuery.isPending ? (
-        <ActivityIndicator color={colors.textMuted} style={styles.loader} />
+        <ActivityIndicator color={colors.primary} style={styles.loader} />
       ) : typesQuery.isError ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{t('common.somethingWentWrong')}</Text>
-          <Button label={t('common.retry')} onPress={() => void typesQuery.refetch()} />
-        </View>
+        <ErrorState onRetry={() => void typesQuery.refetch()} />
       ) : (
-        <View style={styles.list}>
-          {(typesQuery.data ?? []).map((type) => {
-            const tint = getTint(type.id);
-            const name = pickLocalized(type, 'name', lang);
+        <View style={styles.grid}>
+          {types.map((exerciseType, index) => {
+            const visual = getExerciseVisual(exerciseType);
+            // An odd last tile spans the full row, like the fifth tile in the design.
+            const fullWidth = index === types.length - 1 && types.length % 2 === 1;
             return (
-              <ListCard
-                key={type.id}
-                title={name}
-                subtitle={pickLocalized(type, 'description', lang)}
-                icon={{ glyph: name.charAt(0).toUpperCase(), bg: tint.bg, color: tint.text }}
-                onPress={() => router.push(`/exercises/${type.slug}`)}
+              <CategoryTile
+                key={exerciseType.id}
+                title={pickLocalized(exerciseType, 'name', lang)}
+                caption={pickLocalized(exerciseType, 'description', lang)}
+                icon={visual.icon}
+                color={visual.color}
+                style={fullWidth ? styles.tileFull : styles.tileHalf}
+                onPress={() => router.push(`/exercises/${exerciseType.slug}`)}
               />
             );
           })}
@@ -52,35 +100,56 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingHorizontal: spacing.screenX,
-    paddingTop: spacing.xxl,
-    paddingBottom: spacing.huge,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xxl + 56,
+    gap: spacing.md,
+  },
+  hero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  heroText: {
+    flex: 1,
+    gap: 10,
   },
   title: {
-    fontFamily: fontFamily.black,
-    fontSize: fontSize['7xl'],
-    color: colors.text,
+    ...type.h1,
+    color: colors.ink,
   },
-  subtitle: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.lg,
-    color: colors.textMuted,
-    marginTop: 2,
-    marginBottom: spacing.huge,
+  bubbleText: {
+    ...type.bodyStrong,
+    color: colors.ink,
+  },
+  goalCard: {
+    gap: 12,
+  },
+  goalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  goalTitle: {
+    ...type.h3,
+    color: colors.ink,
+  },
+  goalCount: {
+    ...type.caption,
+    color: colors.inkMuted,
   },
   loader: {
-    marginTop: spacing.huge,
+    marginTop: spacing.xl,
   },
-  errorBox: {
-    gap: spacing.xxl,
-    marginTop: spacing.huge,
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
   },
-  errorText: {
-    fontFamily: fontFamily.bold,
-    fontSize: fontSize.xl,
-    color: colors.text,
-    textAlign: 'center',
+  tileHalf: {
+    flexBasis: '47%',
+    flexGrow: 1,
   },
-  list: {
-    gap: spacing.lg,
+  tileFull: {
+    flexBasis: '100%',
   },
 });

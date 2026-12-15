@@ -40,7 +40,9 @@
     "errorNameRequired": "Атыңызды енгізіңіз.",
     "errorEmailRegistered": "Бұл email тіркелген. Кіріп көріңіз.",
     "errorIncorrect": "Email немесе құпия сөз қате",
-    "errorNetwork": "Бірдеңе дұрыс болмады. Байланысты тексеріп, қайталаңыз."
+    "errorNetwork": "Бірдеңе дұрыс болмады. Байланысты тексеріп, қайталаңыз.",
+    "trustData": "Деректер қорғалған",
+    "trustMethods": "Логопед әдістемелері"
   },
   "onboarding": {
     "addChildTitle": "Балаңызды қосыңыз",
@@ -50,13 +52,18 @@
     "errorMissingFields": "Атын және жасын көрсетіңіз.",
     "whoIsPracticingTitle": "Кім жаттығады?",
     "whoIsPracticingSubtitle": "жалғастыру үшін баланы таңдаңыз",
-    "addAnotherChild": "+ Тағы бала қосу",
-    "ageLabel": "Жасы {{age}}"
+    "addAnotherChild": "Тағы бала қосу",
+    "ageLabel": "Жасы {{age}}",
+    "ageChip": "{{age}} жас",
+    "nameLabel": "Баланың аты",
+    "privacyNote": "Баланың деректерін тек сіз көресіз"
   },
   "ai": {
     "greeting": "Сәлем, мен Ра 👋",
     "intro": "Бүгінгі сабақ, балаңыз жаттығып жатқан дыбыс немесе қосымшаны пайдалану туралы сұраңыз.",
-    "placeholder": "Радан сұрау..."
+    "placeholder": "Радан сұрау...",
+    "open": "Ра көмекшісін ашу",
+    "send": "Жіберу"
   },
   "childSwitch": {
     "title": "Баланы ауыстыру",
@@ -83,7 +90,11 @@
     "backToExercises": "Жаттығуларға оралу",
     "howToPractice": "Қалай орындау керек",
     "markComplete": "Орындалды деп белгілеу",
-    "completed": "Орындалды"
+    "completed": "Орындалды",
+    "correctShort": "Керемет!",
+    "dailyGoal": "Күннің мақсаты",
+    "dailyGoalCount": "{{total}} ішінен {{done}}",
+    "greeting": "Сәлем, {{name}}!"
   },
   "pronunciation": {
     "title": "Айтылым",
@@ -106,7 +117,9 @@
     "next": "Келесі",
     "permissionDenied": "Жазу үшін микрофонға рұқсат қажет.",
     "analyzeFailed": "Жазбаны тексеру мүмкін болмады. Қайталап көріңіз.",
-    "noSpeech": "Ештеңе естілмеді. Микрофонды тексеріп, сөзді қаттырақ қайталап айтыңыз."
+    "noSpeech": "Ештеңе естілмеді. Микрофонды тексеріп, сөзді қаттырақ қайталап айтыңыз.",
+    "again": "Тағы бір рет",
+    "forParent": "Ата-анаға"
   },
   "therapists": {
     "title": "Логопедтер",
@@ -133,6 +146,8 @@
     "avgAccuracy": "орташа дәлдік",
     "noProgressYet": "Әзірге жаттығу жазбасы жоқ.",
     "editName": "Сіздің атыңыз",
-    "saveName": "Сақтау"
+    "saveName": "Сақтау",
+    "addChildShort": "Қосу",
+    "thisWeek": "Осы аптада"
   }
 }

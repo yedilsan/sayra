@@ -40,7 +40,9 @@
     "errorNameRequired": "Name is required.",
     "errorEmailRegistered": "This email is already registered. Try logging in instead.",
     "errorIncorrect": "Incorrect email or password",
-    "errorNetwork": "Something went wrong. Please check your connection and try again."
+    "errorNetwork": "Something went wrong. Please check your connection and try again.",
+    "trustData": "Your data is protected",
+    "trustMethods": "Speech therapy methods"
   },
   "onboarding": {
     "addChildTitle": "Add your child",
@@ -50,13 +52,18 @@
     "errorMissingFields": "Please add a name and age.",
     "whoIsPracticingTitle": "Who's practicing?",
     "whoIsPracticingSubtitle": "pick a child to continue",
-    "addAnotherChild": "+ Add another child",
-    "ageLabel": "Age {{age}}"
+    "addAnotherChild": "Add another child",
+    "ageLabel": "Age {{age}}",
+    "ageChip": "{{age}} y",
+    "nameLabel": "Child's name",
+    "privacyNote": "Only you can see your child's data"
   },
   "ai": {
     "greeting": "Hi, I'm Ra 👋",
     "intro": "Ask me anything about today's lesson, a sound your child is working on, or how to use the app.",
-    "placeholder": "Ask Ra..."
+    "placeholder": "Ask Ra...",
+    "open": "Open Ra assistant",
+    "send": "Send"
   },
   "childSwitch": {
     "title": "Switch child",
@@ -83,7 +90,11 @@
     "backToExercises": "Back to Exercises",
     "howToPractice": "How to practice",
     "markComplete": "Mark complete",
-    "completed": "Completed"
+    "completed": "Completed",
+    "correctShort": "Great!",
+    "dailyGoal": "Daily goal",
+    "dailyGoalCount": "{{done}} of {{total}}",
+    "greeting": "Hi, {{name}}!"
   },
   "pronunciation": {
     "title": "Pronunciation",
@@ -106,7 +117,9 @@
     "next": "Next",
     "permissionDenied": "Microphone permission is needed to record.",
     "analyzeFailed": "Couldn't check that recording. Please try again.",
-    "noSpeech": "I couldn't hear anything. Check the microphone and say the word again a bit louder."
+    "noSpeech": "I couldn't hear anything. Check the microphone and say the word again a bit louder.",
+    "again": "Again",
+    "forParent": "For the parent"
   },
   "therapists": {
     "title": "Speech Therapists",
@@ -133,6 +146,8 @@
     "avgAccuracy": "avg. accuracy",
     "noProgressYet": "No practice recorded yet.",
     "editName": "Your name",
-    "saveName": "Save"
+    "saveName": "Save",
+    "addChildShort": "Add",
+    "thisWeek": "This week"
   }
 }

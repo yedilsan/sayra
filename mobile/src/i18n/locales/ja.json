@@ -40,7 +40,9 @@
     "errorNameRequired": "名前を入力してください。",
     "errorEmailRegistered": "このメールアドレスは登録済みです。ログインをお試しください。",
     "errorIncorrect": "メールアドレスまたはパスワードが正しくありません",
-    "errorNetwork": "問題が発生しました。接続を確認して、もう一度お試しください。"
+    "errorNetwork": "問題が発生しました。接続を確認して、もう一度お試しください。",
+    "trustData": "データは保護されています",
+    "trustMethods": "言語聴覚士の手法"
   },
   "onboarding": {
     "addChildTitle": "お子さまを追加",
@@ -50,13 +52,18 @@
     "errorMissingFields": "名前と年齢を入力してください。",
     "whoIsPracticingTitle": "誰が練習しますか?",
     "whoIsPracticingSubtitle": "続けるお子さまを選んでください",
-    "addAnotherChild": "+ 別のお子さまを追加",
-    "ageLabel": "{{age}}歳"
+    "addAnotherChild": "別のお子さまを追加",
+    "ageLabel": "{{age}}歳",
+    "ageChip": "{{age}}歳",
+    "nameLabel": "お子さまの名前",
+    "privacyNote": "お子さまのデータはあなただけが見られます"
   },
   "ai": {
     "greeting": "こんにちは、Raです 👋",
     "intro": "今日のレッスンや、お子さまが練習している音、アプリの使い方について何でも聞いてください。",
-    "placeholder": "Raに質問..."
+    "placeholder": "Raに質問...",
+    "open": "Raアシスタントを開く",
+    "send": "送信"
   },
   "childSwitch": {
     "title": "お子さまを切り替え",
@@ -83,7 +90,11 @@
     "backToExercises": "練習一覧に戻る",
     "howToPractice": "練習のしかた",
     "markComplete": "完了にする",
-    "completed": "完了"
+    "completed": "完了",
+    "correctShort": "すごい！",
+    "dailyGoal": "今日の目標",
+    "dailyGoalCount": "{{done}} / {{total}}",
+    "greeting": "こんにちは、{{name}}！"
   },
   "pronunciation": {
     "title": "発音",
@@ -106,7 +117,9 @@
     "next": "次へ",
     "permissionDenied": "録音にはマイクの許可が必要です。",
     "analyzeFailed": "録音を確認できませんでした。もう一度お試しください。",
-    "noSpeech": "声が聞こえませんでした。マイクを確認して、もう少し大きな声でもう一度言ってください。"
+    "noSpeech": "声が聞こえませんでした。マイクを確認して、もう少し大きな声でもう一度言ってください。",
+    "again": "もう一度",
+    "forParent": "保護者の方へ"
   },
   "therapists": {
     "title": "言語聴覚士",
@@ -133,6 +146,8 @@
     "avgAccuracy": "平均正確度",
     "noProgressYet": "まだ練習の記録がありません。",
     "editName": "お名前",
-    "saveName": "保存"
+    "saveName": "保存",
+    "addChildShort": "追加",
+    "thisWeek": "今週"
   }
 }

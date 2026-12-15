@@ -5,11 +5,19 @@ import { colors, radii } from '@/theme';
 interface SettingsToggleProps {
   value: boolean;
   onChange: (value: boolean) => void;
+  accessibilityLabel?: string;
 }
 
-export function SettingsToggle({ value, onChange }: SettingsToggleProps) {
+export function SettingsToggle({ value, onChange, accessibilityLabel }: SettingsToggleProps) {
   return (
-    <Pressable onPress={() => onChange(!value)} style={[styles.track, value && styles.trackOn]}>
+    <Pressable
+      onPress={() => onChange(!value)}
+      accessibilityRole="switch"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ checked: value }}
+      hitSlop={8}
+      style={[styles.track, value && styles.trackOn]}
+    >
       <View style={[styles.knob, value && styles.knobOn]} />
     </Pressable>
   );
@@ -17,22 +25,23 @@ export function SettingsToggle({ value, onChange }: SettingsToggleProps) {
 
 const styles = StyleSheet.create({
   track: {
-    width: 46,
-    height: 26,
+    width: 48,
+    height: 28,
     borderRadius: radii.pill,
-    backgroundColor: colors.disabled,
+    backgroundColor: colors.line,
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
   trackOn: {
-    backgroundColor: colors.tabs.aac,
+    backgroundColor: colors.primary,
   },
   knob: {
-    width: 20,
-    height: 20,
-    borderRadius: radii.circle,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     backgroundColor: colors.white,
     alignSelf: 'flex-start',
+    boxShadow: '0px 1px 3px rgba(23, 36, 59, 0.2)',
   },
   knobOn: {
     alignSelf: 'flex-end',

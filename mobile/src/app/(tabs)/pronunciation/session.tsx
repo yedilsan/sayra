@@ -13,15 +13,19 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { analyzePronunciation } from '@/api/pronunciation';
 import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { Icon } from '@/components/Icon';
+import { Mascot } from '@/components/Mascot';
 import { RecordButton, type RecordPhase } from '@/components/RecordButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { Stars } from '@/components/Stars';
 import {
   getPronunciationItems,
   type PronunciationTypeId,
 } from '@/content/pronunciation-word-bank';
 import { useAuthStore } from '@/store/auth-store';
 import { useChildStore } from '@/store/child-store';
-import { colors, fontFamily, fontSize, radii, spacing } from '@/theme';
+import { colors, kidColors, radii, spacing, type } from '@/theme';
 import type { PronunciationFeedback } from '@/types';
 
 export default function PronunciationSessionScreen() {
@@ -119,6 +123,12 @@ export default function PronunciationSessionScreen() {
     }
   }
 
+  function handleRetry() {
+    setFeedback(null);
+    setError(null);
+    setPhase('idle');
+  }
+
   function handleNext() {
     setIndex((prev) => (prev + 1) % items.length);
     setFeedback(null);
@@ -135,145 +145,225 @@ export default function PronunciationSessionScreen() {
           ? t('pronunciation.done')
           : t('pronunciation.tapToRecord');
 
+  const accuracy = typeof feedback?.accuracy === 'number' ? Math.round(feedback.accuracy) : null;
+  const stars = accuracyToStars(accuracy, feedback?.isCorrect ?? false);
+
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <ScreenHeader backLabel={typeLabels[typeId]} title={typeLabels[typeId]} />
+      <ScreenHeader backLabel={typeLabels[typeId]} />
 
-      <View style={styles.promptCard}>
+      <Card style={styles.promptCard}>
+        <Text style={styles.promptLabel}>
+          {isPictureType ? t('pronunciation.whatIsThis') : t('pronunciation.say')}
+        </Text>
         {isPictureType ? (
-          <>
-            <Text style={styles.promptLabel}>{t('pronunciation.whatIsThis')}</Text>
+          <View style={styles.pictureBox}>
             {item.imageUrl ? (
-              <Image source={{ uri: item.imageUrl }} style={styles.promptImage} contentFit="cover" />
+              <Image source={{ uri: item.imageUrl }} style={styles.promptImage} contentFit="contain" />
             ) : null}
-          </>
+          </View>
         ) : (
-          <>
-            <Text style={styles.promptLabel}>{t('pronunciation.say')}</Text>
-            <Text style={styles.promptWord}>{item.word}</Text>
-          </>
+          <View style={styles.wordBox}>
+            <Text style={styles.promptWord} adjustsFontSizeToFit numberOfLines={1}>
+              {item.word}
+            </Text>
+          </View>
         )}
-      </View>
-
-      <View style={styles.recordArea}>
-        <RecordButton phase={phase} onPress={handleRecordPress} />
-        <Text style={styles.recordLabel}>{recordLabel}</Text>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-      </View>
+      </Card>
 
       {phase === 'result' ? (
-        <View style={styles.resultCard}>
-          <Text
-            style={[
-              styles.resultHeadline,
-              feedback?.isCorrect ? styles.resultHeadlineGood : styles.resultHeadlinePractice,
-            ]}
-          >
-            {feedback?.isCorrect ? t('pronunciation.resultGreat') : t('pronunciation.resultPractice')}
-          </Text>
+        <>
+          <View style={styles.resultRow}>
+            <Mascot mood={feedback?.isCorrect ? 'cheer' : 'happy'} size={76} />
+            <View style={styles.resultText}>
+              <Text style={styles.resultHeadline}>
+                {feedback?.isCorrect ? t('pronunciation.resultGreat') : t('pronunciation.resultPractice')}
+              </Text>
+              <Stars earned={stars} total={3} />
+            </View>
+            {accuracy !== null ? (
+              <View
+                style={styles.scoreCircle}
+                accessibilityLabel={t('pronunciation.accuracy', { accuracy })}
+              >
+                <Text style={styles.scoreText}>{accuracy}%</Text>
+              </View>
+            ) : null}
+          </View>
 
-          {typeof feedback?.accuracy === 'number' ? (
-            <Text style={styles.resultAccuracy}>
-              {t('pronunciation.accuracy', { accuracy: Math.round(feedback.accuracy) })}
-            </Text>
+          {feedback?.feedback || feedback?.tips ? (
+            <View style={styles.parentBox}>
+              <View style={styles.parentLabelRow}>
+                <Icon name="stethoscope" size={18} color={colors.primary} />
+                <Text style={styles.parentLabel}>{t('pronunciation.forParent')}</Text>
+              </View>
+              {feedback?.feedback ? <Text style={styles.parentText}>{feedback.feedback}</Text> : null}
+              {feedback?.tips ? <Text style={styles.parentTips}>{feedback.tips}</Text> : null}
+            </View>
           ) : null}
 
-          {feedback?.feedback ? <Text style={styles.resultText}>{feedback.feedback}</Text> : null}
-          {feedback?.tips ? <Text style={styles.resultTips}>{feedback.tips}</Text> : null}
-
-          <Button label={t('pronunciation.next')} onPress={handleNext} style={styles.nextButton} />
+          <View style={styles.resultButtons}>
+            <Button
+              variant="secondary"
+              label={t('pronunciation.again')}
+              onPress={handleRetry}
+              style={styles.flexButton}
+            />
+            <Button
+              variant="kid"
+              label={t('pronunciation.next')}
+              onPress={handleNext}
+              style={styles.flexButton}
+            />
+          </View>
+        </>
+      ) : (
+        <View style={styles.recordArea}>
+          <RecordButton phase={phase} onPress={handleRecordPress} />
+          <Text style={styles.recordLabel}>{recordLabel}</Text>
+          {error ? (
+            <Text style={styles.error} accessibilityLiveRegion="polite">
+              {error}
+            </Text>
+          ) : null}
         </View>
-      ) : null}
+      )}
     </ScrollView>
   );
+}
+
+/** 3 stars for a clean attempt, fewer as accuracy drops. */
+function accuracyToStars(accuracy: number | null, isCorrect: boolean): number {
+  if (accuracy === null) {
+    return isCorrect ? 3 : 1;
+  }
+  if (accuracy >= 85) {
+    return 3;
+  }
+  if (accuracy >= 60) {
+    return 2;
+  }
+  return 1;
 }
 
 const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingHorizontal: spacing.screenX,
-    paddingTop: spacing.xxl,
-    paddingBottom: spacing.huge,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xxl + 56,
+    gap: spacing.md,
   },
   promptCard: {
-    backgroundColor: colors.tint.orange.bg,
-    borderRadius: radii.xxl,
-    padding: spacing.huge,
     alignItems: 'center',
+    gap: 12,
+    paddingVertical: 20,
+    borderRadius: radii.lg,
   },
   promptLabel: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.lg,
-    color: colors.tint.orange.text,
+    ...type.bodyStrong,
+    color: colors.inkMuted,
   },
-  promptWord: {
-    fontFamily: fontFamily.black,
-    fontSize: fontSize['10xl'],
-    color: colors.text,
-    marginTop: spacing.sm,
-    textAlign: 'center',
+  pictureBox: {
+    width: 132,
+    height: 132,
+    borderRadius: radii.xl,
+    backgroundColor: kidColors.sky.soft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   promptImage: {
-    width: 110,
-    height: 110,
-    borderRadius: radii.huge,
-    marginTop: spacing.lg,
-    backgroundColor: colors.borderLight,
+    width: 104,
+    height: 104,
+  },
+  wordBox: {
+    alignSelf: 'stretch',
+    minHeight: 96,
+    borderRadius: radii.xl,
+    backgroundColor: kidColors.sky.soft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  promptWord: {
+    ...type.display,
+    fontSize: 40,
+    lineHeight: 48,
+    color: colors.ink,
+    textAlign: 'center',
   },
   recordArea: {
     alignItems: 'center',
-    gap: spacing.lg,
-    paddingVertical: spacing.huge * 1.5,
+    gap: spacing.sm,
+    paddingVertical: spacing.xl,
   },
   recordLabel: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.lg,
-    color: colors.textMuted,
+    ...type.bodyStrong,
+    color: colors.inkMuted,
+    textAlign: 'center',
   },
   error: {
-    fontFamily: fontFamily.bold,
-    fontSize: fontSize.md,
+    ...type.caption,
     color: colors.error,
     textAlign: 'center',
   },
-  resultCard: {
-    backgroundColor: colors.card,
-    borderRadius: radii.xxl,
-    padding: spacing.huge,
-    gap: spacing.md,
-  },
-  resultHeadline: {
-    fontFamily: fontFamily.black,
-    fontSize: fontSize['5xl'],
-    textAlign: 'center',
-  },
-  resultHeadlineGood: {
-    color: colors.tint.teal.text,
-  },
-  resultHeadlinePractice: {
-    color: colors.tint.orange.text,
-  },
-  resultAccuracy: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.lg,
-    color: colors.textMuted,
-    textAlign: 'center',
+  resultRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   resultText: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.xl,
-    color: colors.text,
-    lineHeight: 22,
-    textAlign: 'center',
+    flex: 1,
+    gap: 6,
   },
-  resultTips: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.lg,
-    color: colors.textMuted,
-    lineHeight: 20,
-    textAlign: 'center',
+  resultHeadline: {
+    ...type.h2,
+    color: colors.ink,
   },
-  nextButton: {
-    marginTop: spacing.md,
+  scoreCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scoreText: {
+    ...type.h3,
+    color: colors.primaryDark,
+  },
+  parentBox: {
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    padding: 16,
+    gap: 6,
+  },
+  parentLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  parentLabel: {
+    ...type.caption,
+    color: colors.primary,
+  },
+  parentText: {
+    ...type.body,
+    color: colors.ink,
+  },
+  parentTips: {
+    ...type.body,
+    color: colors.inkMuted,
+  },
+  resultButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: spacing.xs,
+  },
+  flexButton: {
+    flex: 1,
+    paddingHorizontal: 12,
   },
 });

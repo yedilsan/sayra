@@ -7,6 +7,9 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import * as usersApi from '@/api/users';
 import { AvatarCircle } from '@/components/AvatarCircle';
 import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { Chip } from '@/components/Chip';
+import { Icon } from '@/components/Icon';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SettingsToggle } from '@/components/SettingsToggle';
 import { TextField } from '@/components/TextField';
@@ -14,19 +17,12 @@ import { WeeklyBarChart } from '@/components/WeeklyBarChart';
 import { useChildren } from '@/hooks/useChildren';
 import { useLogout } from '@/hooks/useLogout';
 import { useProgressSessions, useProgressSummary } from '@/hooks/useProgress';
+import { LANG_LABELS } from '@/constants/languages';
 import { SUPPORTED_LANGS } from '@/i18n';
 import { useAuthStore } from '@/store/auth-store';
 import { useChildStore } from '@/store/child-store';
-import { colors, fontFamily, fontSize, radii, shadows, spacing } from '@/theme';
-import type { Lang } from '@/types';
+import { colors, radii, spacing, type } from '@/theme';
 import { bucketSessionsByWeekday, formatPracticeTime } from '@/utils/weekly-activity';
-
-const LANG_ACCENT: Record<Lang, string> = {
-  RU: colors.tabs.pronunciation,
-  KZ: colors.tabs.exercises,
-  JA: colors.tabs.profile,
-  EN: colors.tabs.aac,
-};
 
 export default function ProfileScreen() {
   const { t } = useTranslation();
@@ -59,76 +55,115 @@ export default function ProfileScreen() {
   const summary = summaryQuery.data;
   const nameChanged = name.trim().length > 0 && name.trim() !== user?.name;
 
+  const stats = [
+    { value: String(summary?.exercisesCompleted ?? 0), label: t('profile.exercisesDone') },
+    { value: formatPracticeTime(summary?.totalPracticeSeconds ?? 0), label: t('profile.practiceTime') },
+    { value: String(summary?.pronunciationAttempts ?? 0), label: t('profile.pronunciationAttempts') },
+    {
+      value:
+        summary?.averagePronunciationAccuracy != null
+          ? `${Math.round(summary.averagePronunciationAccuracy)}%`
+          : '—',
+      label: t('profile.avgAccuracy'),
+    },
+  ];
+
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>{t('profile.title')}</Text>
 
-      {/* Parent header */}
-      <View style={styles.headerRow}>
-        <AvatarCircle id={user?.id ?? 'parent'} name={user?.name ?? '?'} photoUrl={user?.avatarUrl} size={52} />
-        <View style={styles.headerText}>
-          <Text style={styles.headerName}>{user?.name}</Text>
-          <Text style={styles.headerEmail}>{user?.email}</Text>
+      {/* Parent */}
+      <Card style={styles.parentCard}>
+        <View style={styles.parentRow}>
+          <AvatarCircle
+            id={user?.id ?? 'parent'}
+            name={user?.name ?? '?'}
+            photoUrl={user?.avatarUrl}
+            size={56}
+          />
+          <View style={styles.parentText}>
+            <Text style={styles.parentName}>{user?.name}</Text>
+            <Text style={styles.parentEmail}>{user?.email}</Text>
+          </View>
         </View>
-      </View>
-
-      <TextField
-        value={name}
-        onChangeText={setName}
-        placeholder={t('profile.editName')}
-        autoCapitalize="words"
-      />
-      {nameChanged ? (
-        <Button
-          label={t('profile.saveName')}
-          onPress={() => updateMe.mutate({ name: name.trim() })}
-          loading={updateMe.isPending}
-          style={styles.saveNameButton}
+        <TextField
+          label={t('profile.editName')}
+          icon="user"
+          value={name}
+          onChangeText={setName}
+          placeholder={t('profile.editName')}
+          autoCapitalize="words"
         />
+        {nameChanged ? (
+          <Button
+            label={t('profile.saveName')}
+            onPress={() => updateMe.mutate({ name: name.trim() })}
+            loading={updateMe.isPending}
+          />
+        ) : null}
+      </Card>
+
+      {/* Progress */}
+      {activeChild ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>
+            {t('profile.progressTitle', { name: activeChild.name })}
+          </Text>
+
+          {summaryQuery.isPending ? (
+            <ActivityIndicator color={colors.primary} style={styles.loader} />
+          ) : (
+            <>
+              <View style={styles.statGrid}>
+                {stats.map((stat) => (
+                  <Card key={stat.label} style={styles.statCard}>
+                    <Text style={styles.statValue}>{stat.value}</Text>
+                    <Text style={styles.statLabel}>{stat.label}</Text>
+                  </Card>
+                ))}
+              </View>
+
+              <Card style={styles.chartCard}>
+                <Text style={styles.cardTitle}>{t('profile.thisWeek')}</Text>
+                <WeeklyBarChart buckets={buckets} />
+              </Card>
+            </>
+          )}
+        </View>
       ) : null}
 
-      {/* Language */}
-      <Text style={styles.sectionLabel}>{t('profile.interfaceLanguage')}</Text>
-      <View style={styles.langRow}>
-        {SUPPORTED_LANGS.map((lang) => {
-          const active = user?.language === lang;
-          return (
-            <Pressable
-              key={lang}
-              onPress={() => updateMe.mutate({ language: lang })}
-              style={[styles.langChip, active && { backgroundColor: LANG_ACCENT[lang] }]}
-            >
-              <Text style={[styles.langChipLabel, active && styles.langChipLabelActive]}>{lang}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <View style={styles.divider} />
-
       {/* Children */}
-      <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionTitle}>{t('profile.myChildren')}</Text>
-        <Pressable onPress={() => router.push('/children/new')} hitSlop={8}>
-          <Text style={styles.sectionAction}>{t('profile.addChild')}</Text>
-        </Pressable>
-      </View>
+      <View style={styles.section}>
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionTitle}>{t('profile.myChildren')}</Text>
+          <Pressable
+            onPress={() => router.push('/children/new')}
+            hitSlop={8}
+            accessibilityRole="button"
+            style={styles.sectionAction}
+          >
+            <Icon name="plus" size={18} color={colors.primary} />
+            <Text style={styles.sectionActionText}>{t('profile.addChildShort')}</Text>
+          </Pressable>
+        </View>
 
-      <View style={styles.childList}>
         {children.map((child) => {
           const active = child.id === activeChildId;
           return (
             <Pressable
               key={child.id}
               onPress={() => setActiveChildId(child.id)}
-              style={styles.childCard}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              style={({ pressed }) => [styles.childCard, active && styles.childCardActive, pressed && styles.pressed]}
             >
-              <AvatarCircle id={child.id} name={child.name} photoUrl={child.avatarUrl} size={44} />
+              <AvatarCircle id={child.id} name={child.name} photoUrl={child.avatarUrl} size={48} />
               <View style={styles.childText}>
                 <Text style={styles.childName}>{child.name}</Text>
                 <Text style={styles.childMeta}>{t('onboarding.ageLabel', { age: child.age })}</Text>
               </View>
               <View style={[styles.badge, active && styles.badgeActive]}>
+                {active ? <Icon name="check" size={14} color={colors.primaryDark} strokeWidth={3} /> : null}
                 <Text style={[styles.badgeLabel, active && styles.badgeLabelActive]}>
                   {active ? t('childSwitch.active') : t('childSwitch.switch')}
                 </Text>
@@ -138,95 +173,56 @@ export default function ProfileScreen() {
         })}
       </View>
 
-      <View style={styles.divider} />
-
-      {/* Settings */}
-      <Text style={styles.sectionTitle}>{t('profile.settings')}</Text>
-      <View style={styles.settingsCard}>
-        <View style={styles.settingsRow}>
-          <Text style={styles.settingsLabel}>{t('profile.notifications')}</Text>
-          <SettingsToggle value={notificationsOn} onChange={setNotificationsOn} />
-        </View>
-        <View style={styles.settingsDivider} />
-        <View style={styles.settingsRow}>
-          <Text style={styles.settingsLabel}>{t('profile.theme')}</Text>
-          <View style={styles.themeControl}>
-            <SegmentedControl
-              value={theme}
-              onChange={setTheme}
-              options={[
-                { label: t('profile.light'), value: 'light' },
-                { label: t('profile.dark'), value: 'dark' },
-              ]}
+      {/* Language */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t('profile.interfaceLanguage')}</Text>
+        <View style={styles.langRow}>
+          {SUPPORTED_LANGS.map((lang) => (
+            <Chip
+              key={lang}
+              label={LANG_LABELS[lang].native}
+              selected={user?.language === lang}
+              onPress={() => updateMe.mutate({ language: lang })}
             />
-          </View>
+          ))}
         </View>
       </View>
 
-      <View style={styles.divider} />
-
-      {/* Progress */}
-      {activeChild ? (
-        <>
-          <Text style={styles.sectionTitle}>
-            {t('profile.progressTitle', { name: activeChild.name })}
-          </Text>
-
-          {summaryQuery.isPending ? (
-            <ActivityIndicator color={colors.textMuted} style={styles.loader} />
-          ) : (
-            <>
-              <View style={styles.statRow}>
-                <View style={[styles.statTile, { backgroundColor: colors.tint.teal.bg }]}>
-                  <Text style={[styles.statValue, { color: colors.tint.teal.text }]}>
-                    {summary?.exercisesCompleted ?? 0}
-                  </Text>
-                  <Text style={[styles.statLabel, { color: colors.tint.teal.text }]}>
-                    {t('profile.exercisesDone')}
-                  </Text>
-                </View>
-                <View style={[styles.statTile, { backgroundColor: colors.tint.purple.bg }]}>
-                  <Text style={[styles.statValue, { color: colors.tint.purple.text }]}>
-                    {formatPracticeTime(summary?.totalPracticeSeconds ?? 0)}
-                  </Text>
-                  <Text style={[styles.statLabel, { color: colors.tint.purple.text }]}>
-                    {t('profile.practiceTime')}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.statRow}>
-                <View style={[styles.statTile, { backgroundColor: colors.tint.orange.bg }]}>
-                  <Text style={[styles.statValue, { color: colors.tint.orange.text }]}>
-                    {summary?.pronunciationAttempts ?? 0}
-                  </Text>
-                  <Text style={[styles.statLabel, { color: colors.tint.orange.text }]}>
-                    {t('profile.pronunciationAttempts')}
-                  </Text>
-                </View>
-                <View style={[styles.statTile, { backgroundColor: colors.tint.blue.bg }]}>
-                  <Text style={[styles.statValue, { color: colors.tint.blue.text }]}>
-                    {summary?.averagePronunciationAccuracy != null
-                      ? `${summary.averagePronunciationAccuracy}%`
-                      : '—'}
-                  </Text>
-                  <Text style={[styles.statLabel, { color: colors.tint.blue.text }]}>
-                    {t('profile.avgAccuracy')}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.chartCard}>
-                <WeeklyBarChart buckets={buckets} />
-              </View>
-            </>
-          )}
-        </>
-      ) : null}
+      {/* Settings */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t('profile.settings')}</Text>
+        <Card style={styles.settingsCard}>
+          <View style={styles.settingsRow}>
+            <Icon name="bell" size={22} color={colors.inkMuted} />
+            <Text style={styles.settingsLabel}>{t('profile.notifications')}</Text>
+            <SettingsToggle
+              value={notificationsOn}
+              onChange={setNotificationsOn}
+              accessibilityLabel={t('profile.notifications')}
+            />
+          </View>
+          <View style={styles.settingsDivider} />
+          <View style={styles.settingsRow}>
+            <Icon name="sparkle" size={22} color={colors.inkMuted} />
+            <Text style={styles.settingsLabel}>{t('profile.theme')}</Text>
+            <View style={styles.themeControl}>
+              <SegmentedControl
+                value={theme}
+                onChange={setTheme}
+                options={[
+                  { label: t('profile.light'), value: 'light' },
+                  { label: t('profile.dark'), value: 'dark' },
+                ]}
+              />
+            </View>
+          </View>
+        </Card>
+      </View>
 
       <Button
         label={t('profile.logOut')}
         variant="destructive"
+        icon={<Icon name="logout" size={20} color={colors.error} />}
         onPress={() => void logout()}
         style={styles.logoutButton}
       />
@@ -238,186 +234,157 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingHorizontal: spacing.screenX,
-    paddingTop: spacing.xxl,
-    paddingBottom: spacing.huge,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xxl + 56,
+    gap: spacing.xl,
   },
   title: {
-    fontFamily: fontFamily.black,
-    fontSize: fontSize['7xl'],
-    color: colors.text,
-    marginBottom: spacing.huge,
+    ...type.h1,
+    color: colors.ink,
   },
-  headerRow: {
+  pressed: {
+    opacity: 0.85,
+  },
+  parentCard: {
+    gap: 16,
+  },
+  parentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xl,
-    marginBottom: spacing.xxl,
+    gap: 14,
   },
-  headerText: {
+  parentText: {
     flex: 1,
   },
-  headerName: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize['5xl'],
-    color: colors.text,
+  parentName: {
+    ...type.h2,
+    color: colors.ink,
   },
-  headerEmail: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.lg,
-    color: colors.textMuted,
+  parentEmail: {
+    ...type.caption,
+    color: colors.inkMuted,
   },
-  saveNameButton: {
-    marginTop: spacing.lg,
-  },
-  sectionLabel: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.sm,
-    color: colors.textFaint,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: spacing.xxl,
-    marginBottom: spacing.lg,
-  },
-  langRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  langChip: {
-    flex: 1,
-    height: 44,
-    borderRadius: radii.md,
-    backgroundColor: colors.chipInactiveBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  langChipLabel: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.xl,
-    color: colors.textMuted,
-  },
-  langChipLabelActive: {
-    color: colors.white,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-    marginVertical: spacing.huge,
+  section: {
+    gap: 12,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.xxl,
   },
   sectionTitle: {
-    fontFamily: fontFamily.black,
-    fontSize: fontSize['6xl'],
-    color: colors.text,
+    ...type.h2,
+    color: colors.ink,
   },
   sectionAction: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.xl,
-    color: colors.tabs.aac,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
-  childList: {
-    gap: spacing.lg,
+  sectionActionText: {
+    ...type.bodyStrong,
+    color: colors.primary,
+  },
+  loader: {
+    marginTop: spacing.md,
+  },
+  statGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  statCard: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    gap: 2,
+  },
+  statValue: {
+    ...type.h2,
+    color: colors.ink,
+  },
+  statLabel: {
+    ...type.caption,
+    color: colors.inkMuted,
+  },
+  chartCard: {
+    gap: 12,
+  },
+  cardTitle: {
+    ...type.h3,
+    color: colors.ink,
   },
   childCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: radii.xxl,
-    padding: spacing.xl,
-    gap: spacing.xl,
-    ...shadows.card,
+    backgroundColor: colors.surface,
+    borderRadius: radii.tile,
+    borderWidth: 1.5,
+    borderColor: colors.surface,
+    padding: 14,
+    gap: 14,
+    boxShadow: '0px 4px 16px rgba(23, 36, 59, 0.08)',
+  },
+  childCardActive: {
+    borderColor: colors.primary,
   },
   childText: {
     flex: 1,
   },
   childName: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.xl,
-    color: colors.text,
+    ...type.h3,
+    color: colors.ink,
   },
   childMeta: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.md,
-    color: colors.textMuted,
-    marginTop: 2,
+    ...type.caption,
+    color: colors.inkMuted,
   },
   badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     borderRadius: radii.pill,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xs,
-    backgroundColor: colors.borderLight,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: colors.bg,
   },
   badgeActive: {
-    backgroundColor: colors.tint.teal.bg,
+    backgroundColor: colors.primarySoft,
   },
   badgeLabel: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.base,
-    color: colors.textMuted,
+    ...type.caption,
+    color: colors.inkMuted,
   },
   badgeLabelActive: {
-    color: colors.tint.teal.text,
+    color: colors.primaryDark,
+  },
+  langRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   settingsCard: {
-    backgroundColor: colors.card,
-    borderRadius: radii.xxl,
-    marginTop: spacing.xxl,
-    ...shadows.card,
+    padding: 0,
   },
   settingsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: spacing.xxl,
-    gap: spacing.xl,
+    padding: 16,
+    gap: 12,
   },
   settingsDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-    marginHorizontal: spacing.xxl,
+    height: 1,
+    backgroundColor: colors.line,
+    marginHorizontal: 16,
   },
   settingsLabel: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.xl,
-    color: colors.text,
+    ...type.bodyStrong,
+    color: colors.ink,
+    flex: 1,
   },
   themeControl: {
-    width: 160,
-  },
-  loader: {
-    marginTop: spacing.xxl,
-  },
-  statRow: {
-    flexDirection: 'row',
-    gap: spacing.lg,
-    marginTop: spacing.xxl,
-  },
-  statTile: {
-    flex: 1,
-    borderRadius: radii.xxl,
-    padding: spacing.xxl,
-  },
-  statValue: {
-    fontFamily: fontFamily.black,
-    fontSize: fontSize['7xl'],
-  },
-  statLabel: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.md,
-    marginTop: 2,
-  },
-  chartCard: {
-    backgroundColor: colors.card,
-    borderRadius: radii.xxl,
-    padding: spacing.xxl,
-    marginTop: spacing.xxl,
-    ...shadows.card,
+    width: 170,
   },
   logoutButton: {
-    marginTop: spacing.huge * 1.5,
+    marginTop: spacing.xs,
   },
 });

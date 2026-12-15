@@ -40,7 +40,9 @@
     "errorNameRequired": "Укажите имя.",
     "errorEmailRegistered": "Этот email уже зарегистрирован. Попробуйте войти.",
     "errorIncorrect": "Неверный email или пароль",
-    "errorNetwork": "Что-то пошло не так. Проверьте подключение и попробуйте снова."
+    "errorNetwork": "Что-то пошло не так. Проверьте подключение и попробуйте снова.",
+    "trustData": "Данные под защитой",
+    "trustMethods": "Методики логопедов"
   },
   "onboarding": {
     "addChildTitle": "Добавьте ребёнка",
@@ -50,13 +52,18 @@
     "errorMissingFields": "Пожалуйста, укажите имя и возраст.",
     "whoIsPracticingTitle": "Кто занимается?",
     "whoIsPracticingSubtitle": "выберите ребёнка, чтобы продолжить",
-    "addAnotherChild": "+ Добавить ещё ребёнка",
-    "ageLabel": "Возраст {{age}}"
+    "addAnotherChild": "Добавить ещё ребёнка",
+    "ageLabel": "Возраст {{age}}",
+    "ageChip": "{{age}} г.",
+    "nameLabel": "Имя ребёнка",
+    "privacyNote": "Данные ребёнка видите только вы"
   },
   "ai": {
     "greeting": "Привет, я Ра 👋",
     "intro": "Спросите меня о сегодняшнем занятии, звуке, над которым работает ваш ребёнок, или о том, как пользоваться приложением.",
-    "placeholder": "Спросить Ра..."
+    "placeholder": "Спросить Ра...",
+    "open": "Открыть помощника Ра",
+    "send": "Отправить"
   },
   "childSwitch": {
     "title": "Сменить ребёнка",
@@ -83,7 +90,11 @@
     "backToExercises": "К упражнениям",
     "howToPractice": "Как выполнять",
     "markComplete": "Отметить выполненным",
-    "completed": "Выполнено"
+    "completed": "Выполнено",
+    "correctShort": "Отлично!",
+    "dailyGoal": "Цель дня",
+    "dailyGoalCount": "{{done}} из {{total}}",
+    "greeting": "Привет, {{name}}!"
   },
   "pronunciation": {
     "title": "Произношение",
@@ -106,7 +117,9 @@
     "next": "Далее",
     "permissionDenied": "Для записи нужен доступ к микрофону.",
     "analyzeFailed": "Не удалось проверить запись. Попробуйте ещё раз.",
-    "noSpeech": "Ничего не слышно. Проверьте микрофон и скажите слово ещё раз погромче."
+    "noSpeech": "Ничего не слышно. Проверьте микрофон и скажите слово ещё раз погромче.",
+    "again": "Ещё раз",
+    "forParent": "Для родителя"
   },
   "therapists": {
     "title": "Логопеды",
@@ -133,6 +146,8 @@
     "avgAccuracy": "средняя точность",
     "noProgressYet": "Пока нет записей о занятиях.",
     "editName": "Ваше имя",
-    "saveName": "Сохранить"
+    "saveName": "Сохранить",
+    "addChildShort": "Добавить",
+    "thisWeek": "За неделю"
   }
 }

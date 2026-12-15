@@ -7,13 +7,13 @@ import {
   BottomSheetTextInput,
   BottomSheetView,
 } from '@gorhom/bottom-sheet';
-import { LinearGradient } from 'expo-linear-gradient';
 import { forwardRef, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { sendChatMessage } from '@/api/ai';
-import { colors, fontFamily, fontSize, radii, shadows, spacing } from '@/theme';
+import { Icon } from '@/components/Icon';
+import { colors, fontFamily, radii, shadows, spacing, type } from '@/theme';
 import type { ChatMessage } from '@/types';
 
 let messageIdCounter = 0;
@@ -75,9 +75,9 @@ export const AiAssistantSheet = forwardRef<BottomSheetModal>((_props, ref) => {
     >
       <BottomSheetView style={styles.container}>
         <View style={styles.header}>
-          <LinearGradient colors={colors.gradient} style={styles.avatar}>
-            <Text style={styles.avatarText}>Ra</Text>
-          </LinearGradient>
+          <View style={styles.avatar}>
+            <Icon name="sparkle" size={22} color={colors.white} />
+          </View>
           <Text style={styles.greeting}>{t('ai.greeting')}</Text>
         </View>
 
@@ -109,7 +109,7 @@ export const AiAssistantSheet = forwardRef<BottomSheetModal>((_props, ref) => {
             </View>
           ))}
 
-          {isSending ? <ActivityIndicator style={styles.typingIndicator} color={colors.textMuted} /> : null}
+          {isSending ? <ActivityIndicator style={styles.typingIndicator} color={colors.primary} /> : null}
         </BottomSheetScrollView>
 
         <View style={styles.inputRow}>
@@ -117,16 +117,18 @@ export const AiAssistantSheet = forwardRef<BottomSheetModal>((_props, ref) => {
             value={input}
             onChangeText={setInput}
             placeholder={t('ai.placeholder')}
-            placeholderTextColor={colors.placeholder}
+            placeholderTextColor={colors.inkFaint}
             style={styles.input}
             multiline
           />
           <Pressable
             onPress={handleSend}
             disabled={!input.trim() || isSending}
+            accessibilityRole="button"
+            accessibilityLabel={t('ai.send')}
             style={[styles.sendButton, (!input.trim() || isSending) && styles.sendButtonDisabled]}
           >
-            <Text style={styles.sendButtonText}>{'→'}</Text>
+            <Icon name="arrow-left" size={22} color={colors.white} />
           </Pressable>
         </View>
       </BottomSheetView>
@@ -138,122 +140,114 @@ AiAssistantSheet.displayName = 'AiAssistantSheet';
 
 const styles = StyleSheet.create({
   sheetBackground: {
-    backgroundColor: colors.card,
-    borderRadius: radii.sheet,
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
   },
   handleIndicator: {
-    backgroundColor: colors.border,
+    backgroundColor: colors.line,
     width: 40,
     height: 5,
   },
   container: {
     flex: 1,
-    paddingHorizontal: spacing.xxl,
+    paddingHorizontal: spacing.lg,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.lg,
-    paddingBottom: spacing.xxl,
+    gap: 12,
+    paddingBottom: spacing.md,
   },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.circle,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: {
-    fontFamily: fontFamily.black,
-    fontSize: fontSize.lg,
-    color: colors.white,
-  },
   greeting: {
-    fontFamily: fontFamily.black,
-    fontSize: fontSize['5xl'],
-    color: colors.text,
+    ...type.h2,
+    color: colors.ink,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    gap: spacing.md,
-    paddingBottom: spacing.xxl,
+    gap: 10,
+    paddingBottom: spacing.md,
   },
   introBubble: {
-    backgroundColor: colors.chipInactiveBg,
-    borderRadius: radii.xxl,
-    padding: spacing.xxl,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.md,
+    borderTopLeftRadius: 6,
+    padding: 14,
   },
   introText: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.lg,
-    color: colors.textMuted,
-    lineHeight: 20,
+    ...type.body,
+    color: colors.primaryDark,
   },
   bubble: {
     maxWidth: '85%',
-    borderRadius: radii.xxl,
-    padding: spacing.xl,
+    borderRadius: radii.md,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   bubbleUser: {
     alignSelf: 'flex-end',
-    backgroundColor: colors.tint.teal.bg,
+    backgroundColor: colors.primary,
+    borderTopRightRadius: 6,
   },
   bubbleAssistant: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.chipInactiveBg,
+    backgroundColor: colors.bg,
+    borderTopLeftRadius: 6,
   },
   bubbleText: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.lg,
-    lineHeight: 20,
+    ...type.body,
   },
   bubbleTextUser: {
-    color: colors.tint.teal.text,
+    color: colors.white,
   },
   bubbleTextAssistant: {
-    color: colors.text,
+    color: colors.ink,
   },
   typingIndicator: {
     alignSelf: 'flex-start',
-    marginTop: spacing.xs,
+    marginTop: 4,
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: spacing.md,
-    paddingVertical: spacing.xxl,
+    gap: 10,
+    paddingVertical: spacing.md,
   },
   input: {
     flex: 1,
-    minHeight: 44,
-    maxHeight: 100,
-    borderRadius: radii.lg,
+    minHeight: 48,
+    maxHeight: 110,
+    borderRadius: radii.md,
     borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
-    paddingHorizontal: spacing.xxl,
-    paddingVertical: spacing.md,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.lg,
-    color: colors.text,
+    fontSize: 16,
+    color: colors.ink,
   },
   sendButton: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.circle,
-    backgroundColor: colors.text,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadows.card,
+    // The arrow icon points left; flip it so it reads as "send".
+    transform: [{ scaleX: -1 }],
+    ...shadows.primaryButton,
   },
   sendButtonDisabled: {
     opacity: 0.4,
-  },
-  sendButtonText: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize['3xl'],
-    color: colors.white,
   },
 });
