@@ -53,14 +53,24 @@ class Segment:
 
 
 def merge_tokens(tokens: list[str]) -> list[Segment]:
+    return merge_tokens_with_spans(tokens, [(0, 0)] * len(tokens))[0]
+
+
+def merge_tokens_with_spans(
+    tokens: list[str], spans: list[tuple[int, int]]
+) -> tuple[list[Segment], list[tuple[int, int]]]:
+    """Like ``merge_tokens``, also returning each segment's first and last frame."""
     segments: list[Segment] = []
-    for token in tokens:
+    seg_spans: list[tuple[int, int]] = []
+    for token, span in zip(tokens, spans):
         if token in SKIP_TOKENS:
             continue
         if token in MODIFIERS:
             if segments:
                 last = segments[-1]
                 segments[-1] = Segment(last.base, last.modifiers + token)
+                seg_spans[-1] = (seg_spans[-1][0], max(seg_spans[-1][1], span[1]))
             continue
         segments.append(Segment(token))
-    return segments
+        seg_spans.append(span)
+    return segments, seg_spans

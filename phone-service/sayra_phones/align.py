@@ -34,15 +34,24 @@ class AlignedPhone:
     expected_ipa: str | None = None
     heard: str | None = None  # IPA as ZIPA wrote it, e.g. "w" or "tʃ"
     index: int | None = None  # position in the expected list
+    # Heard segments this phone was matched to: heard[seg_start:seg_end]. For a deleted
+    # phone both are the position in the heard list where it would have been.
+    seg_start: int | None = None
+    seg_end: int | None = None
+    # How likely ZIPA thought the expected sound was here (see confidence.py).
+    expected_prob: float | None = None
 
     def to_dict(self) -> dict:
-        return {
+        out = {
             "status": self.status,
             "expected": self.expected,
             "expectedIpa": self.expected_ipa,
             "heard": self.heard,
             "index": self.index,
         }
+        if self.expected_prob is not None:
+            out["expectedProb"] = round(self.expected_prob, 4)
+        return out
 
 
 def _sub_cost(lang: Language, phone: str, seg: Segment) -> float:
@@ -134,33 +143,37 @@ def align(lang: Language, expected: list[str], heard: list[Segment]) -> list[Ali
         if kind == "sub":
             phone, seg = expected[pi], heard[pj]
             ok = _sub_cost(lang, phone, seg) <= CORRECT_MAX_COST
-            ops.append(_phone(lang, "correct" if ok else "substituted", phone, pi, seg.ipa))
+            ops.append(_phone(lang, "correct" if ok else "substituted", phone, pi, seg.ipa, pj, pj + 1))
         elif kind == "one_two":
             phone = expected[pi]
-            ops.append(_phone(lang, "correct", phone, pi, heard[pj].ipa + heard[pj + 1].ipa))
+            ops.append(_phone(lang, "correct", phone, pi, heard[pj].ipa + heard[pj + 1].ipa, pj, pj + 2))
         elif kind == "one_two_sub":
             phone = expected[pi]
-            ops.append(_phone(lang, "substituted", phone, pi, heard[pj].ipa + heard[pj + 1].ipa))
+            ops.append(_phone(lang, "substituted", phone, pi, heard[pj].ipa + heard[pj + 1].ipa, pj, pj + 2))
         elif kind == "two_one":
             # Report the r-coloured vowel on the vowel, and R as heard inside it.
-            ops.append(_phone(lang, "correct", expected[pi + 1], pi + 1, heard[pj].ipa))
-            ops.append(_phone(lang, "correct", expected[pi], pi, heard[pj].ipa))
+            ops.append(_phone(lang, "correct", expected[pi + 1], pi + 1, heard[pj].ipa, pj, pj + 1))
+            ops.append(_phone(lang, "correct", expected[pi], pi, heard[pj].ipa, pj, pj + 1))
         elif kind == "del":
-            ops.append(_phone(lang, "deleted", expected[pi], pi, None))
+            ops.append(_phone(lang, "deleted", expected[pi], pi, None, pj, pj))
         else:  # ins
             seg = heard[pj]
             if seg.base not in free:
-                ops.append(AlignedPhone(status="inserted", heard=seg.ipa))
+                ops.append(AlignedPhone(status="inserted", heard=seg.ipa, seg_start=pj, seg_end=pj + 1))
         i, j = pi, pj
     ops.reverse()
     return ops
 
 
-def _phone(lang: Language, status: str, phone: str, index: int, heard: str | None) -> AlignedPhone:
+def _phone(
+    lang: Language, status: str, phone: str, index: int, heard: str | None, start: int, end: int
+) -> AlignedPhone:
     return AlignedPhone(
         status=status,
         expected=phone,
         expected_ipa=lang.phone_ipa(phone),
         heard=heard,
         index=index,
+        seg_start=start,
+        seg_end=end,
     )

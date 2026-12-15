@@ -195,6 +195,20 @@ class English(Language):
             forms |= REDUCED_VOWELS
         return forms
 
+    def accepted_symbols(self, phone: str) -> set[str]:
+        target = self.strip(phone)
+        out = {sym for sym, phones in SYMBOL_CLASSES.items() if target in phones}
+        out |= self.reduced_forms(phone)
+        if target == "ER":
+            # ER is the rhotic hook (ə˞) or ə + ɹ: the hook and ɹ carry the r-colour.
+            out |= {"ɜ", "˞", "ɹ"}
+        elif target == "R":
+            out.add("˞")  # "car" said with an r-coloured vowel
+        else:
+            # First half of a two-symbol form (t of tʃ, a of aɪ).
+            out |= {a for a, _ in self.two_symbol_forms(phone)}
+        return out
+
     def free_insertions(self) -> set[str]:
         return FREE_INSERTIONS
 

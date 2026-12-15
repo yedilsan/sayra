@@ -60,6 +60,14 @@ class Language(ABC):
     def reduced_forms(self, phone: str) -> set[str]:
         return set()
 
+    def accepted_symbols(self, phone: str) -> set[str]:
+        """Single ZIPA tokens whose probability counts as evidence for ``phone``.
+
+        Used by ``confidence.py`` to ask how likely the model thought the expected sound
+        was. Without it a language simply gets no confidence values.
+        """
+        return set()
+
     def free_insertions(self) -> set[str]:
         return set()
 

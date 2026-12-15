@@ -8,8 +8,9 @@ from typing import Protocol
 import numpy as np
 
 from .align import AlignedPhone, align
+from .confidence import annotate, apply_threshold
 from .languages.base import Language
-from .phones import merge_tokens
+from .phones import merge_tokens, merge_tokens_with_spans
 
 
 class Recognizer(Protocol):
@@ -89,13 +90,22 @@ def analyze(
     recognizer: Recognizer,
     samples: np.ndarray,
     word: str,
+    error_threshold: float = 1.0,
 ) -> Analysis:
+    """``error_threshold`` < 1 drops mistakes ZIPA was unsure about (see confidence.py)."""
     entry = lang.lookup(word)
     if entry is None:
         raise UnknownWordError(f'no pronunciation for "{word}" in the {lang.code} lexicon')
-    tokens = recognizer.recognize(samples)
-    segments = merge_tokens(tokens)
-    alignment = align(lang, entry.phones, segments)
+    decode = getattr(recognizer, "decode", None)
+    if decode is not None:
+        decoded = decode(samples)
+        segments, seg_spans = merge_tokens_with_spans(decoded.tokens, decoded.spans)
+        alignment = align(lang, entry.phones, segments)
+        annotate(lang, alignment, seg_spans, decoded.log_probs, recognizer.symbol_ids)
+        alignment = apply_threshold(alignment, error_threshold)
+    else:
+        segments = merge_tokens(recognizer.recognize(samples))
+        alignment = align(lang, entry.phones, segments)
     score = score_alignment(alignment, len(entry.phones), entry.is_sound)
     errors = [
         {"index": a.index, "expected": a.expected_ipa, "heard": a.heard, "type": a.status}

@@ -204,6 +204,28 @@ precision and recall for finding sounds the experts marked wrong (average score 
 recall with heavy accent counted too, false alarms on sounds all experts called perfect, and the
 correlation with expert scores (phone and sentence level).
 
+**5. Pick the error threshold.** Plain decoding marks a sound wrong whenever ZIPA's top guess is
+another sound, even when it was torn between the two, which gives many false alarms. The same run
+prints a second table, "Error threshold": a sound counts as wrong only if ZIPA gave the expected
+sound less than the threshold's probability. Lower thresholds find fewer mistakes but raise far
+fewer false alarms. The script recommends the threshold with the best F1 for children among
+those that flag at most 5% of their correctly said sounds (`--max-false-alarms 0.03` for a
+stricter limit). To redo the tables from a saved run without the model:
+
+```bash
+python eval/eval_speechocean762.py --rescore eval/results/zipa-cr-small-500k-test-details.jsonl
+```
+
+Use it in the service with `ZIPA_ERROR_THRESHOLD` (default `1.0`, every mismatch):
+
+```bash
+ZIPA_ERROR_THRESHOLD=0.05 uvicorn app:app --host 127.0.0.1 --port 8001
+# Windows PowerShell: $env:ZIPA_ERROR_THRESHOLD="0.05"; uvicorn app:app --host 127.0.0.1 --port 8001
+```
+
+`/health` shows the threshold in use, and each sound in `alignment` reports `expectedProb` when
+it was flagged.
+
 **Tests:** `pip install -r requirements-dev.txt && python -m pytest tests` (no model needed).
 
 Credits: ZIPA by Jian Zhu et al. (model CC BY 4.0, code MIT); CMUdict (Carnegie Mellon

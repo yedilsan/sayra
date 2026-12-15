@@ -31,6 +31,10 @@ TOKENS_PATH = Path(
 )
 CMUDICT_PATH = Path(os.environ.get("CMUDICT_PATH", HERE / "models" / "cmudict.dict"))
 THREADS = int(os.environ.get("ZIPA_THREADS", "0"))
+# Report a sound as wrong only when ZIPA gave the expected sound less than this
+# probability. 1.0 = every greedy mismatch (most mistakes, most false alarms). Pick a
+# value with the threshold table from eval/eval_speechocean762.py.
+ERROR_THRESHOLD = float(os.environ.get("ZIPA_ERROR_THRESHOLD", "1.0"))
 MAX_AUDIO_SECONDS = 15
 
 
@@ -73,7 +77,7 @@ app = FastAPI(title="Say Ra phone service", lifespan=lifespan)
 
 @app.get("/health")
 def health() -> dict:
-    status = {"languages": list(SUPPORTED), "planned": list(PLANNED)}
+    status = {"languages": list(SUPPORTED), "planned": list(PLANNED), "errorThreshold": ERROR_THRESHOLD}
     try:
         status["model"] = get_recognizer().name
         status["lexiconWords"] = get_english().lexicon_size
@@ -105,7 +109,7 @@ async def analyze_endpoint(
         raise HTTPException(400, f"audio longer than {MAX_AUDIO_SECONDS} s")
 
     try:
-        result = analyze(lang, recognizer, samples, word)
+        result = analyze(lang, recognizer, samples, word, ERROR_THRESHOLD)
     except UnknownWordError as exc:
         raise HTTPException(422, str(exc)) from exc
     return result.to_dict()

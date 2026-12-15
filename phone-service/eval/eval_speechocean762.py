@@ -20,10 +20,19 @@ experts:
 
 Results are split into children (< 18) and adults.
 
+Error threshold: greedy decoding flags every sound where ZIPA's top guess differs from
+the expected one, even when it was torn. The script also records how likely ZIPA thought
+the expected sound was (sayra_phones/confidence.py) and prints a table of precision,
+recall and false alarms for a range of thresholds, plus the one it recommends: the best
+F1 on children among thresholds that flag at most --max-false-alarms of their clean
+sounds. Set the chosen value as ZIPA_ERROR_THRESHOLD for the service.
+
 Usage:
   git clone https://github.com/jimbozhang/speechocean762    # or download from openslr.org/101
   python eval/eval_speechocean762.py --data path/to/speechocean762 [--limit 300]
   python eval/eval_speechocean762.py --data ... --oracle      # pipeline self-check, no model
+  python eval/eval_speechocean762.py --rescore eval/results/zipa-cr-small-500k-test-details.jsonl
+                                                             # new tables from a saved run, no model
 """
 
 from __future__ import annotations
@@ -42,10 +51,14 @@ sys.path.insert(0, str(HERE.parent))
 
 from sayra_phones.align import align
 from sayra_phones.audio import load_audio
+from sayra_phones.confidence import annotate, keep_error
 from sayra_phones.languages.en import PHONE_IPA, English
-from sayra_phones.phones import merge_tokens
+from sayra_phones.phones import merge_tokens, merge_tokens_with_spans
 
 STRICT, LOOSE = 1.0, 1.5
+# 1.0 = plain greedy decoding (every mismatch is a mistake).
+THRESHOLDS = (1.0, 0.5, 0.3, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001, 0.0005, 0.0002, 0.0001)
+CHILDREN = "Children (<18)"
 # How ZIPA writes these phones (its vocabulary has no ɝ or ɡ).
 ORACLE_SPELLING = {"ER": "ə˞", "G": "g"}
 
@@ -173,16 +186,23 @@ def evaluate(results: list[dict]) -> dict:
 def run_one(utt: Utterance, lang: English, recognizer, oracle: bool) -> dict:
     if oracle:
         tokens = recognizer.tokens_for(utt)
+        segments = merge_tokens(tokens)
+        alignment = align(lang, utt.phones, segments)
     else:
-        tokens = recognizer.recognize(load_audio(str(utt.wav)))
-    segments = merge_tokens(tokens)
-    alignment = align(lang, utt.phones, segments)
+        decoded = recognizer.decode(load_audio(str(utt.wav)))
+        tokens = decoded.tokens
+        segments, seg_spans = merge_tokens_with_spans(decoded.tokens, decoded.spans)
+        alignment = align(lang, utt.phones, segments)
+        annotate(lang, alignment, seg_spans, decoded.log_probs, recognizer.symbol_ids)
     predicted = ["deleted"] * len(utt.phones)
     heard: list[str | None] = [None] * len(utt.phones)
+    expected_prob: list[float | None] = [None] * len(utt.phones)
     for a in alignment:
         if a.index is not None:
             predicted[a.index] = a.status
             heard[a.index] = a.heard
+            if a.expected_prob is not None:
+                expected_prob[a.index] = round(a.expected_prob, 5)
     correct = sum(1 for p in predicted if p == "correct")
     return {
         "uid": utt.uid,
@@ -194,8 +214,61 @@ def run_one(utt: Utterance, lang: English, recognizer, oracle: bool) -> dict:
         "tokens": tokens,
         "predicted": predicted,
         "heard": heard,
+        "expectedProb": expected_prob,
         "ourScore": correct / max(1, len(utt.phones)),
     }
+
+
+def with_threshold(r: dict, threshold: float) -> dict:
+    """The same result with mistakes ZIPA was unsure about counted as correct."""
+    probs = r.get("expectedProb") or [None] * len(r["predicted"])
+    predicted = [
+        status if status not in ("substituted", "deleted") or keep_error(status, p, threshold) else "correct"
+        for status, p in zip(r["predicted"], probs)
+    ]
+    correct = sum(1 for p in predicted if p == "correct")
+    return {**r, "predicted": predicted, "ourScore": correct / max(1, len(predicted))}
+
+
+def split_groups(results: list[dict]) -> dict[str, list[dict]]:
+    groups = {
+        "All": results,
+        CHILDREN: [r for r in results if r["age"] < 18],
+        "Adults": [r for r in results if r["age"] >= 18],
+    }
+    return {name: rs for name, rs in groups.items() if rs}
+
+
+def sweep(results: list[dict], thresholds=THRESHOLDS) -> list[dict]:
+    rows = []
+    for t in thresholds:
+        adjusted = [with_threshold(r, t) for r in results]
+        rows.append({"threshold": t, "reports": {g: evaluate(rs) for g, rs in split_groups(adjusted).items()}})
+    return rows
+
+
+def recommend(rows: list[dict], max_false_alarms: float) -> dict:
+    """Best children F1 among thresholds that keep children's false alarms low enough."""
+    group = CHILDREN if CHILDREN in rows[0]["reports"] else "All"
+
+    def fa(row):
+        return row["reports"][group]["falseAlarmOnCleanPhones"]
+
+    def f1(row):
+        v = row["reports"][group]["strict"]["f1"]
+        return -1.0 if v != v else v
+
+    ok = [row for row in rows if fa(row) <= max_false_alarms]
+    if ok:
+        best = max(ok, key=f1)
+        why = (
+            f"best F1 for {group.lower()} among thresholds that flag at most "
+            f"{100 * max_false_alarms:.0f}% of their correctly said sounds"
+        )
+    else:
+        best = min(rows, key=fa)
+        why = f"no threshold gets {group.lower()} false alarms under {100 * max_false_alarms:.0f}%; this one has the fewest"
+    return {"threshold": best["threshold"], "group": group, "why": why}
 
 
 def fmt(x: float) -> str:
@@ -228,9 +301,53 @@ def to_markdown(reports: dict, meta: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def sweep_markdown(rows: list[dict], rec: dict) -> str:
+    lines = [
+        "## Error threshold",
+        "",
+        "A sound is reported as wrong only if ZIPA gave the expected sound less than this "
+        "probability. 1.0 = every mismatch (the table above). Strict expert errors.",
+        "",
+        "| Threshold | Precision | Recall | F1 | False alarms | Children precision | Children recall | "
+        "Children false alarms | Sentence PCC | Children sentence PCC |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for row in rows:
+        a = row["reports"]["All"]
+        c = row["reports"].get(CHILDREN, a)
+        mark = " (recommended)" if row["threshold"] == rec["threshold"] else ""
+        lines.append(
+            f"| {row['threshold']:g}{mark} | {fmt(a['strict']['precision'])} | {fmt(a['strict']['recall'])} | "
+            f"{fmt(a['strict']['f1'])} | {fmt(a['falseAlarmOnCleanPhones'])} | {fmt(c['strict']['precision'])} | "
+            f"{fmt(c['strict']['recall'])} | {fmt(c['falseAlarmOnCleanPhones'])} | {a['sentencePCC']:.3f} | "
+            f"{c['sentencePCC']:.3f} |"
+        )
+    lines += ["", f"Recommended: ZIPA_ERROR_THRESHOLD={rec['threshold']:g} ({rec['why']})."]
+    return "\n".join(lines) + "\n"
+
+
+def write_reports(results: list[dict], meta: dict, out: Path, tag: str, max_false_alarms: float) -> None:
+    reports = {name: evaluate(rs) for name, rs in split_groups(results).items()}
+    rows = sweep(results)
+    rec = recommend(rows, max_false_alarms)
+    (out / f"{tag}-report.json").write_text(
+        json.dumps({"meta": meta, "reports": reports, "thresholds": rows, "recommended": rec}, indent=2),
+        encoding="utf-8",
+    )
+    md = to_markdown(reports, meta) + "\n" + sweep_markdown(rows, rec)
+    (out / f"{tag}-report.md").write_text(md, encoding="utf-8")
+    print()
+    print(md)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--data", required=True, type=Path, help="speechocean762 folder")
+    parser.add_argument("--data", type=Path, help="speechocean762 folder")
+    parser.add_argument("--rescore", type=Path, help="details .jsonl from an earlier run: redo the tables only")
+    parser.add_argument(
+        "--max-false-alarms", type=float, default=0.05,
+        help="share of correctly said sounds children may see flagged (default 0.05 = 5%%)",
+    )
     parser.add_argument("--split", default="test", choices=["test", "train"])
     parser.add_argument("--limit", type=int, default=0, help="random subset of this many sentences")
     parser.add_argument("--seed", type=int, default=762)
@@ -240,6 +357,20 @@ def main() -> None:
     parser.add_argument("--oracle", action="store_true", help="skip ZIPA; check the pipeline with expert labels")
     parser.add_argument("--out", type=Path, default=HERE / "results")
     args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+
+    if args.rescore:
+        results = [json.loads(line) for line in args.rescore.read_text(encoding="utf-8").splitlines() if line.strip()]
+        tag = args.rescore.name.removesuffix("-details.jsonl")
+        meta = {"model": tag, "split": args.split, "utterances": len(results),
+                "date": time.strftime("%Y-%m-%d %H:%M"), "seconds": 0.0}
+        if not any(any(p is not None for p in r.get("expectedProb") or []) for r in results):
+            print("This details file has no ZIPA probabilities (made before the threshold was added); "
+                  "run the evaluation again to get a real threshold table.")
+        write_reports(results, meta, args.out, tag, args.max_false_alarms)
+        return
+    if args.data is None:
+        parser.error("--data is required (or --rescore)")
 
     utts = load_split(args.data, args.split)
     if args.limit:
@@ -254,7 +385,6 @@ def main() -> None:
         recognizer = ZipaRecognizer(args.model, args.tokens, threads=args.threads)
     lang = English()
 
-    args.out.mkdir(parents=True, exist_ok=True)
     tag = "oracle" if args.oracle else args.model.parent.name
     detail_path = args.out / f"{tag}-{args.split}-details.jsonl"
     started = time.time()
@@ -269,12 +399,6 @@ def main() -> None:
                 print(f"{n}/{len(utts)} sentences ({rate:.1f}/s)", flush=True)
     seconds = time.time() - started
 
-    groups = {
-        "All": results,
-        "Children (<18)": [r for r in results if r["age"] < 18],
-        "Adults": [r for r in results if r["age"] >= 18],
-    }
-    reports = {name: evaluate(rs) for name, rs in groups.items() if rs}
     meta = {
         "model": recognizer.name,
         "split": args.split,
@@ -282,13 +406,7 @@ def main() -> None:
         "date": time.strftime("%Y-%m-%d %H:%M"),
         "seconds": seconds,
     }
-    (args.out / f"{tag}-{args.split}-report.json").write_text(
-        json.dumps({"meta": meta, "reports": reports}, indent=2), encoding="utf-8"
-    )
-    md = to_markdown(reports, meta)
-    (args.out / f"{tag}-{args.split}-report.md").write_text(md, encoding="utf-8")
-    print()
-    print(md)
+    write_reports(results, meta, args.out, f"{tag}-{args.split}", args.max_false_alarms)
 
 
 if __name__ == "__main__":
