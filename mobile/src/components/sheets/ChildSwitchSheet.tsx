@@ -10,9 +10,11 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AvatarCircle } from '@/components/AvatarCircle';
+import { Button } from '@/components/Button';
+import { Icon } from '@/components/Icon';
 import { useChildren } from '@/hooks/useChildren';
 import { useChildStore } from '@/store/child-store';
-import { colors, fontFamily, fontSize, radii, shadows, spacing } from '@/theme';
+import { colors, radii, spacing, type } from '@/theme';
 
 export const ChildSwitchSheet = forwardRef<BottomSheetModal>((_props, ref) => {
   const { t } = useTranslation();
@@ -58,13 +60,20 @@ export const ChildSwitchSheet = forwardRef<BottomSheetModal>((_props, ref) => {
           {children.map((child) => {
             const active = child.id === activeChildId;
             return (
-              <Pressable key={child.id} onPress={() => handleSelect(child.id)} style={styles.card}>
+              <Pressable
+                key={child.id}
+                onPress={() => handleSelect(child.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                style={[styles.card, active && styles.cardActive]}
+              >
                 <AvatarCircle id={child.id} name={child.name} photoUrl={child.avatarUrl} size={44} />
                 <View style={styles.cardText}>
                   <Text style={styles.cardName}>{child.name}</Text>
                   <Text style={styles.cardMeta}>{t('onboarding.ageLabel', { age: child.age })}</Text>
                 </View>
                 <View style={[styles.badge, active && styles.badgeActive]}>
+                  {active ? <Icon name="check" size={14} color={colors.primaryDark} strokeWidth={3} /> : null}
                   <Text style={[styles.badgeLabel, active && styles.badgeLabelActive]}>
                     {active ? t('childSwitch.active') : t('childSwitch.switch')}
                   </Text>
@@ -74,9 +83,13 @@ export const ChildSwitchSheet = forwardRef<BottomSheetModal>((_props, ref) => {
           })}
         </View>
 
-        <Pressable onPress={handleAddAnother} style={styles.addButton}>
-          <Text style={styles.addButtonLabel}>{t('onboarding.addAnotherChild')}</Text>
-        </Pressable>
+        <Button
+          variant="secondary"
+          label={t('onboarding.addAnotherChild')}
+          icon={<Icon name="plus" size={20} color={colors.primary} />}
+          onPress={handleAddAnother}
+          style={styles.addButton}
+        />
       </BottomSheetView>
     </BottomSheetModal>
   );
@@ -86,80 +99,71 @@ ChildSwitchSheet.displayName = 'ChildSwitchSheet';
 
 const styles = StyleSheet.create({
   sheetBackground: {
-    backgroundColor: colors.card,
-    borderRadius: radii.sheet,
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
   },
   handleIndicator: {
-    backgroundColor: colors.border,
+    backgroundColor: colors.line,
     width: 40,
     height: 5,
   },
   container: {
     flex: 1,
-    paddingHorizontal: spacing.xxl,
+    paddingHorizontal: spacing.lg,
   },
   title: {
-    fontFamily: fontFamily.black,
-    fontSize: fontSize['6xl'],
-    color: colors.text,
-    marginBottom: spacing.xxl,
+    ...type.h2,
+    color: colors.ink,
+    marginBottom: spacing.md,
   },
   list: {
-    gap: spacing.lg,
+    gap: 10,
   },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.cardAlt,
-    borderRadius: radii.xxl,
-    padding: spacing.xl,
-    gap: spacing.xl,
+    backgroundColor: colors.bg,
+    borderRadius: radii.tile,
+    borderWidth: 1.5,
+    borderColor: colors.bg,
+    padding: 12,
+    gap: 12,
+  },
+  cardActive: {
+    backgroundColor: colors.surface,
+    borderColor: colors.primary,
   },
   cardText: {
     flex: 1,
   },
   cardName: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.xl,
-    color: colors.text,
+    ...type.h3,
+    color: colors.ink,
   },
   cardMeta: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.md,
-    color: colors.textMuted,
-    marginTop: 2,
+    ...type.caption,
+    color: colors.inkMuted,
   },
   badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     borderRadius: radii.pill,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xs,
-    backgroundColor: colors.borderLight,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: colors.surface,
   },
   badgeActive: {
-    backgroundColor: colors.tint.teal.bg,
+    backgroundColor: colors.primarySoft,
   },
   badgeLabel: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.base,
-    color: colors.textMuted,
+    ...type.caption,
+    color: colors.inkMuted,
   },
   badgeLabelActive: {
-    color: colors.tint.teal.text,
+    color: colors.primaryDark,
   },
   addButton: {
-    marginTop: spacing.xxl,
-    height: 52,
-    borderRadius: radii.xxl,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadows.card,
-  },
-  addButtonLabel: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.xl,
-    color: colors.textMuted,
+    marginTop: spacing.md,
   },
 });

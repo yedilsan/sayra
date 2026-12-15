@@ -1,7 +1,8 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { Pressable, StyleSheet } from 'react-native';
 
-import { colors, radii, shadows } from '@/theme';
+import { Icon } from '@/components/Icon';
+import { colors, shadows } from '@/theme';
 
 interface FloatingAiButtonProps {
   onPress: () => void;
@@ -9,12 +10,16 @@ interface FloatingAiButtonProps {
 }
 
 export function FloatingAiButton({ onPress, bottom }: FloatingAiButtonProps) {
+  const { t } = useTranslation();
+
   return (
-    <Pressable onPress={onPress} style={[styles.wrapper, { bottom }]}>
-      <LinearGradient colors={colors.gradient} style={styles.button}>
-        <View style={styles.plusHorizontal} />
-        <View style={styles.plusVertical} />
-      </LinearGradient>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={t('ai.open')}
+      style={({ pressed }) => [styles.button, { bottom }, pressed && styles.pressed]}
+    >
+      <Icon name="sparkle" size={26} color={colors.white} />
     </Pressable>
   );
 }
@@ -22,31 +27,19 @@ export function FloatingAiButton({ onPress, bottom }: FloatingAiButtonProps) {
 const SIZE = 56;
 
 const styles = StyleSheet.create({
-  wrapper: {
-    position: 'absolute',
-    right: 16,
-    zIndex: 30,
-    ...shadows.floatingButton,
-  },
   button: {
+    position: 'absolute',
+    right: 20,
+    zIndex: 30,
     width: SIZE,
     height: SIZE,
-    borderRadius: radii.circle,
+    borderRadius: SIZE / 2,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    ...shadows.raised,
   },
-  plusHorizontal: {
-    position: 'absolute',
-    width: 20,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: colors.white,
-  },
-  plusVertical: {
-    position: 'absolute',
-    width: 3,
-    height: 20,
-    borderRadius: 2,
-    backgroundColor: colors.white,
+  pressed: {
+    backgroundColor: colors.primaryDark,
   },
 });

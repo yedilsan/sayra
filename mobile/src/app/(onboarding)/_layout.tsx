@@ -14,7 +14,7 @@ export default function OnboardingLayout() {
   const screen = gate.status === 'onboarding' ? gate.screen : null;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Protected guard={screen === 'add-child'}>
         <Stack.Screen name="add-child" />
       </Stack.Protected>

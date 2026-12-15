@@ -1,8 +1,8 @@
 import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, fontFamily } from '@/theme';
-import { getAvatarColor } from '@/utils/avatar-color';
+import { colors, type } from '@/theme';
+import { getKidColor } from '@/utils/kid-color';
 
 interface AvatarCircleProps {
   id: string;
@@ -11,6 +11,7 @@ interface AvatarCircleProps {
   photoUrl?: string | null;
 }
 
+/** Photo, or the first letter on a soft kid colour derived from the id. */
 export function AvatarCircle({ id, name, size, photoUrl }: AvatarCircleProps) {
   if (photoUrl) {
     return (
@@ -23,15 +24,16 @@ export function AvatarCircle({ id, name, size, photoUrl }: AvatarCircleProps) {
   }
 
   const initial = name.trim().charAt(0).toUpperCase() || '?';
+  const tint = getKidColor(id);
 
   return (
     <View
       style={[
         styles.base,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: getAvatarColor(id) },
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: tint.soft },
       ]}
     >
-      <Text style={[styles.initial, { fontSize: size * 0.42 }]}>{initial}</Text>
+      <Text style={[styles.initial, { fontSize: Math.round(size * 0.4) }]}>{initial}</Text>
     </View>
   );
 }
@@ -42,7 +44,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   initial: {
-    fontFamily: fontFamily.extraBold,
-    color: colors.white,
+    ...type.h3,
+    lineHeight: undefined,
+    color: colors.ink,
   },
 });

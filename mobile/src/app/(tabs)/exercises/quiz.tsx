@@ -5,11 +5,16 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { Icon } from '@/components/Icon';
+import { Mascot } from '@/components/Mascot';
+import { ProgressSegments } from '@/components/ProgressSegments';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SpeechBubble } from '@/components/SpeechBubble';
+import { Stars } from '@/components/Stars';
 import { DEFAULT_EXERCISE_DURATION_SECONDS } from '@/constants/exercises';
 import { useCompleteExercise, useExercisesByType, useExerciseTypes } from '@/hooks/useExercises';
 import { useAuthStore } from '@/store/auth-store';
-import { colors, fontFamily, fontSize, radii, shadows, spacing } from '@/theme';
+import { colors, kidColors, radii, shadows, spacing, type } from '@/theme';
 import { pickLocalized } from '@/utils/localized';
 
 const FEEDBACK_DELAY_MS = 1300;
@@ -30,6 +35,8 @@ export default function ListenAndPointQuizScreen() {
 
   const [round, setRound] = useState(startIndex);
   const [feedback, setFeedback] = useState<Feedback>(null);
+  /** The option the child just tapped, so its card can show right / wrong. */
+  const [picked, setPicked] = useState<string | null>(null);
   const [missedThisRound, setMissedThisRound] = useState(false);
   const [firstTryCorrect, setFirstTryCorrect] = useState(0);
   const [isComplete, setIsComplete] = useState(false);
@@ -55,20 +62,25 @@ export default function ListenAndPointQuizScreen() {
     }
     setRound(0);
     setFeedback(null);
+    setPicked(null);
     setMissedThisRound(false);
     setFirstTryCorrect(0);
     setIsComplete(false);
   }
 
-  function handleAnswer(isCorrect: boolean) {
+  function handleAnswer(optionKey: string, isCorrect: boolean) {
     if (feedback || !question) {
       return;
     }
+    setPicked(optionKey);
 
     if (!isCorrect) {
       setFeedback('incorrect');
       setMissedThisRound(true);
-      advanceTimer.current = setTimeout(() => setFeedback(null), FEEDBACK_DELAY_MS);
+      advanceTimer.current = setTimeout(() => {
+        setFeedback(null);
+        setPicked(null);
+      }, FEEDBACK_DELAY_MS);
       return;
     }
 
@@ -83,6 +95,7 @@ export default function ListenAndPointQuizScreen() {
 
     advanceTimer.current = setTimeout(() => {
       setFeedback(null);
+      setPicked(null);
       setMissedThisRound(false);
       if (round >= questions.length - 1) {
         setIsComplete(true);
@@ -95,28 +108,29 @@ export default function ListenAndPointQuizScreen() {
   if (exercisesQuery.isPending) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color={colors.textMuted} />
+        <ActivityIndicator color={colors.primary} />
       </View>
     );
   }
 
   if (isComplete) {
+    const stars = questions.length > 0 ? Math.round((firstTryCorrect / questions.length) * 3) : 0;
     return (
       <ScrollView contentContainerStyle={styles.completeContent}>
-        <View style={styles.completeBadge}>
-          <Text style={styles.completeBadgeGlyph}>★</Text>
-        </View>
+        <Mascot mood="cheer" size={120} />
         <Text style={styles.completeTitle}>{t('exercises.quizCompleteTitle')}</Text>
+        <Stars earned={stars} total={3} size={36} />
         <Text style={styles.completeScore}>
           {t('exercises.quizCompleteScore', { correct: firstTryCorrect, total: questions.length })}
         </Text>
-        <Button label={t('exercises.tryAgain')} onPress={restart} style={styles.completeButton} />
-        <Button
-          label={t('exercises.backToExercises')}
-          variant="secondary"
-          onPress={() => router.back()}
-          style={styles.completeButton}
-        />
+        <View style={styles.completeButtons}>
+          <Button variant="kid" label={t('exercises.tryAgain')} onPress={restart} />
+          <Button
+            label={t('exercises.backToExercises')}
+            variant="secondary"
+            onPress={() => router.back()}
+          />
+        </View>
       </ScrollView>
     );
   }
@@ -135,39 +149,79 @@ export default function ListenAndPointQuizScreen() {
     <ScrollView contentContainerStyle={styles.content}>
       <ScreenHeader
         backLabel={typeName}
-        title={t('exercises.quizProgress', { current: round + 1, total: questions.length })}
+        accessory={
+          <View style={styles.progress}>
+            <ProgressSegments
+              total={questions.length}
+              done={round + (feedback === 'correct' ? 1 : 0)}
+              height={8}
+              fillColor={kidColors.mint.main}
+            />
+            <Text style={styles.progressLabel}>
+              {t('exercises.quizProgress', { current: round + 1, total: questions.length })}
+            </Text>
+          </View>
+        }
       />
 
-      <View style={styles.promptCard}>
-        <Text style={styles.promptLabel}>{t('exercises.pointToThe')}</Text>
-        <Text style={styles.promptWord}>{pickLocalized(question, 'instruction', lang)}</Text>
+      <View style={styles.prompt}>
+        <Mascot mood="talking" size={84} />
+        <SpeechBubble style={styles.promptBubble}>
+          <Text style={styles.promptLabel}>{t('exercises.pointToThe')}</Text>
+          <Text style={styles.promptWord}>{pickLocalized(question, 'instruction', lang)}</Text>
+        </SpeechBubble>
       </View>
 
       <View style={styles.optionsGrid}>
-        {options.map((option) => (
-          <Pressable
-            key={option.imageUrl}
-            onPress={() => handleAnswer(option.isCorrect)}
-            disabled={!!feedback}
-            style={styles.optionCard}
-          >
-            <Image source={{ uri: option.imageUrl }} style={styles.optionImage} contentFit="cover" />
-            <Text style={styles.optionLabel} numberOfLines={1}>
-              {pickLocalized(option, 'label', lang)}
-            </Text>
-          </Pressable>
-        ))}
+        {options.map((option) => {
+          const isPicked = picked === option.imageUrl;
+          const showCorrect = isPicked && feedback === 'correct';
+          const showWrong = isPicked && feedback === 'incorrect';
+          return (
+            <Pressable
+              key={option.imageUrl}
+              onPress={() => handleAnswer(option.imageUrl, option.isCorrect)}
+              disabled={!!feedback}
+              accessibilityRole="button"
+              accessibilityLabel={pickLocalized(option, 'label', lang)}
+              style={({ pressed }) => [
+                styles.optionCard,
+                showCorrect && styles.optionCorrect,
+                showWrong && styles.optionWrong,
+                pressed && styles.optionPressed,
+              ]}
+            >
+              <Image source={{ uri: option.imageUrl }} style={styles.optionImage} contentFit="contain" />
+              <Text style={styles.optionLabel} numberOfLines={1}>
+                {pickLocalized(option, 'label', lang)}
+              </Text>
+              {showCorrect ? (
+                <View style={styles.checkBadge}>
+                  <Icon name="check" size={20} color={colors.white} strokeWidth={3} />
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
       </View>
 
       {feedback ? (
-        <View style={[styles.feedback, feedback === 'correct' ? styles.feedbackCorrect : styles.feedbackIncorrect]}>
+        <View
+          style={[styles.feedback, feedback === 'correct' ? styles.feedbackCorrect : styles.feedbackIncorrect]}
+          accessibilityLiveRegion="polite"
+        >
+          <Icon
+            name={feedback === 'correct' ? 'star-fill' : 'refresh'}
+            size={28}
+            color={feedback === 'correct' ? kidColors.sun.main : colors.ink}
+          />
           <Text
             style={[
               styles.feedbackText,
               feedback === 'correct' ? styles.feedbackTextCorrect : styles.feedbackTextIncorrect,
             ]}
           >
-            {feedback === 'correct' ? t('exercises.correct') : t('exercises.incorrect')}
+            {feedback === 'correct' ? t('exercises.correctShort') : t('exercises.incorrect')}
           </Text>
         </View>
       ) : null}
@@ -180,118 +234,134 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
+    backgroundColor: colors.bg,
   },
   content: {
     flexGrow: 1,
     paddingHorizontal: spacing.screenX,
-    paddingTop: spacing.xxl,
-    paddingBottom: spacing.huge,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xxl + 56,
+    gap: spacing.md,
   },
-  promptCard: {
-    backgroundColor: colors.tint.blue.bg,
-    borderRadius: radii.xxl,
-    padding: spacing.huge,
+  progress: {
+    gap: 6,
+  },
+  progressLabel: {
+    ...type.caption,
+    color: colors.inkMuted,
+  },
+  prompt: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.huge,
+    gap: 8,
+  },
+  promptBubble: {
+    flex: 1,
   },
   promptLabel: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.lg,
-    color: colors.tint.blue.textAlt,
+    ...type.bodyStrong,
+    color: colors.inkMuted,
   },
   promptWord: {
-    fontFamily: fontFamily.black,
-    fontSize: fontSize['9xl'],
-    color: colors.tint.blue.text,
-    textAlign: 'center',
-    marginTop: spacing.xs,
+    ...type.h1,
+    color: colors.ink,
+    textTransform: 'uppercase',
   },
   optionsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.lg,
+    gap: 12,
   },
   optionCard: {
+    flexBasis: '47%',
     flexGrow: 1,
-    flexBasis: '30%',
-    backgroundColor: colors.card,
-    borderRadius: radii.xxl,
-    padding: spacing.md,
+    aspectRatio: 1,
+    backgroundColor: colors.surface,
+    borderRadius: 28,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    padding: 12,
     alignItems: 'center',
-    gap: spacing.sm,
+    justifyContent: 'center',
+    gap: 6,
     ...shadows.card,
   },
+  optionCorrect: {
+    backgroundColor: kidColors.mint.soft,
+    borderWidth: 4,
+    borderColor: kidColors.mint.main,
+  },
+  optionWrong: {
+    backgroundColor: kidColors.coral.soft,
+    borderWidth: 4,
+    borderColor: kidColors.coral.main,
+  },
+  optionPressed: {
+    transform: [{ scale: 0.97 }],
+  },
   optionImage: {
-    width: '100%',
+    width: '70%',
     aspectRatio: 1,
-    borderRadius: radii.lg,
-    backgroundColor: colors.borderLight,
   },
   optionLabel: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.md,
-    color: colors.text,
+    ...type.kidLabel,
+    color: colors.ink,
+  },
+  checkBadge: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: kidColors.mint.main,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   feedback: {
-    marginTop: spacing.huge,
-    borderRadius: radii.xxl,
-    padding: spacing.xxl,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
   feedbackCorrect: {
-    backgroundColor: colors.tint.teal.bg,
+    backgroundColor: kidColors.mint.soft,
   },
   feedbackIncorrect: {
-    backgroundColor: colors.tint.orange.bg,
+    backgroundColor: kidColors.coral.soft,
   },
   feedbackText: {
-    fontFamily: fontFamily.black,
-    fontSize: fontSize['5xl'],
+    ...type.h2,
   },
   feedbackTextCorrect: {
-    color: colors.tint.teal.text,
+    color: colors.success,
   },
   feedbackTextIncorrect: {
-    color: colors.tint.orange.text,
+    color: colors.ink,
   },
   completeContent: {
     flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.formX,
-    paddingVertical: spacing.huge,
-  },
-  completeBadge: {
-    width: 88,
-    height: 88,
-    borderRadius: radii.circle,
-    backgroundColor: colors.tint.teal.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.huge,
-  },
-  completeBadgeGlyph: {
-    fontFamily: fontFamily.black,
-    fontSize: 40,
-    color: colors.tint.teal.text,
+    paddingHorizontal: spacing.screenX,
+    paddingVertical: spacing.xl,
+    gap: spacing.sm,
   },
   completeTitle: {
-    fontFamily: fontFamily.black,
-    fontSize: fontSize['6xl'],
-    color: colors.text,
+    ...type.h1,
+    color: colors.ink,
     textAlign: 'center',
   },
   completeScore: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.xl,
-    color: colors.textMuted,
+    ...type.body,
+    color: colors.inkMuted,
     textAlign: 'center',
-    marginTop: spacing.sm,
-    marginBottom: spacing.huge,
   },
-  completeButton: {
+  completeButtons: {
     alignSelf: 'stretch',
-    marginTop: spacing.lg,
+    gap: 12,
+    marginTop: spacing.md,
   },
 });

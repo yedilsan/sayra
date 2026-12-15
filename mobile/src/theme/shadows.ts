@@ -1,17 +1,31 @@
 import type { ViewStyle } from 'react-native';
 
 /**
- * `boxShadow` replaces the deprecated `shadow*` props in React Native 0.86 and works
- * across iOS/Android/web. `elevation` stays for older Android rendering paths.
+ * Effect styles from Figma. `boxShadow` works across iOS/Android/web on the new
+ * architecture; `elevation` stays for older Android rendering paths.
  */
 export const shadows = {
+  /** Shadow/Card — 0 4 16 rgba(23,36,59,0.08). */
   card: {
-    boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.05)',
-    elevation: 1,
+    boxShadow: '0px 4px 16px rgba(23, 36, 59, 0.08)',
+    elevation: 2,
   } satisfies ViewStyle,
 
-  floatingButton: {
-    boxShadow: '0px 6px 16px rgba(60, 60, 90, 0.28)',
+  /** Shadow/Raised — 0 8 24 rgba(23,36,59,0.14). Floating buttons, sheets. */
+  raised: {
+    boxShadow: '0px 8px 24px rgba(23, 36, 59, 0.14)',
     elevation: 8,
+  } satisfies ViewStyle,
+
+  /** Glow under the turquoise primary button. */
+  primaryButton: {
+    boxShadow: '0px 6px 14px rgba(31, 122, 140, 0.25)',
+    elevation: 4,
+  } satisfies ViewStyle,
+
+  /** Hard "3D" edge under the yellow kid button. */
+  kidButton: {
+    boxShadow: '0px 4px 0px #E09E0D',
+    elevation: 0,
   } satisfies ViewStyle,
 } as const;

@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, fontFamily, fontSize, radii, shadows, spacing } from '@/theme';
+import { Icon, type IconName } from '@/components/Icon';
+import { colors, radii, shadows, type } from '@/theme';
 
 interface ListCardIcon {
-  glyph: string;
-  bg: string;
+  name: IconName;
+  /** Solid colour of the icon circle; the icon is white on it. */
   color: string;
 }
 
@@ -13,6 +14,8 @@ interface ListCardProps {
   title: string;
   subtitle?: string;
   icon?: ListCardIcon;
+  /** Custom leading element (e.g. an avatar) instead of `icon`. */
+  leading?: ReactNode;
   trailingText?: string;
   trailing?: ReactNode;
   showChevron?: boolean;
@@ -23,21 +26,27 @@ export function ListCard({
   title,
   subtitle,
   icon,
+  leading,
   trailingText,
   trailing,
   showChevron = true,
   onPress,
 }: ListCardProps) {
   return (
-    <Pressable onPress={onPress} style={styles.card}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+    >
+      {leading}
       {icon ? (
-        <View style={[styles.iconBox, { backgroundColor: icon.bg }]}>
-          <Text style={[styles.iconGlyph, { color: icon.color }]}>{icon.glyph}</Text>
+        <View style={[styles.iconCircle, { backgroundColor: icon.color }]}>
+          <Icon name={icon.name} size={24} color={colors.white} />
         </View>
       ) : null}
 
       <View style={styles.textStack}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={styles.title} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (
@@ -49,7 +58,7 @@ export function ListCard({
 
       {trailingText ? <Text style={styles.trailingText}>{trailingText}</Text> : null}
       {trailing}
-      {showChevron ? <Text style={styles.chevron}>{'›'}</Text> : null}
+      {showChevron ? <Icon name="chevron-right" size={20} color={colors.inkFaint} /> : null}
     </Pressable>
   );
 }
@@ -58,45 +67,36 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.card,
-    borderRadius: radii.xxl,
-    padding: spacing.xxl,
-    gap: spacing.xl,
+    backgroundColor: colors.surface,
+    borderRadius: radii.tile,
+    padding: 16,
+    gap: 14,
     ...shadows.card,
   },
-  iconBox: {
-    width: 52,
-    height: 52,
-    borderRadius: radii.lg,
+  pressed: {
+    opacity: 0.9,
+  },
+  iconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconGlyph: {
-    fontFamily: fontFamily.black,
-    fontSize: fontSize['5xl'],
-  },
   textStack: {
     flex: 1,
+    gap: 2,
   },
   title: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.xl,
-    color: colors.text,
+    ...type.h3,
+    color: colors.ink,
   },
   subtitle: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.md,
-    color: colors.textMuted,
-    marginTop: 2,
+    ...type.caption,
+    color: colors.inkMuted,
   },
   trailingText: {
-    fontFamily: fontFamily.semiBold,
-    fontSize: fontSize.base,
-    color: colors.textFaint,
-  },
-  chevron: {
-    fontFamily: fontFamily.bold,
-    fontSize: fontSize['5xl'],
-    color: colors.placeholder,
+    ...type.caption,
+    color: colors.inkFaint,
   },
 });

@@ -1,33 +1,45 @@
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, fontFamily, fontSize, radii } from '@/theme';
-import { getAvatarColor } from '@/utils/avatar-color';
+import { colors, radii, shadows, type } from '@/theme';
+import { getKidColor } from '@/utils/kid-color';
 
 interface AacTileProps {
-  id: string;
   label: string;
   imageUrl: string;
+  /**
+   * Seed for the tile's colour key (border + picture background). Tiles of one category
+   * share a seed so a category reads as one colour, like a Fitzgerald key.
+   */
+  colorKey: string;
   onPress: () => void;
 }
 
-const TILE_SIZE = 100;
+const TILE_WIDTH = 100;
+const TILE_HEIGHT = 116;
 
-/**
- * Width of one tile, and the full height it occupies including its label —
- * `TILE_SIZE` + the 4px gap + the label's line box. Verified against the rendered
- * layout; keep in sync if the label's font size changes.
- */
-export const AAC_TILE_SIZE = TILE_SIZE;
-export const AAC_TILE_ROW_HEIGHT = 120;
+/** Width of one tile, and the full height it occupies — used to fit rows on screen. */
+export const AAC_TILE_SIZE = TILE_WIDTH;
+export const AAC_TILE_ROW_HEIGHT = TILE_HEIGHT;
 
-export function AacTile({ id, label, imageUrl, onPress }: AacTileProps) {
+export function AacTile({ label, imageUrl, colorKey, onPress }: AacTileProps) {
+  const tint = getKidColor(colorKey);
+
   return (
-    <Pressable onPress={onPress} style={styles.wrapper}>
-      <View style={[styles.imageWrapper, { backgroundColor: getAvatarColor(id) }]}>
-        <Image source={{ uri: imageUrl }} style={styles.image} contentFit="cover" />
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        styles.tile,
+        { borderColor: tint.main },
+        pressed && styles.pressed,
+      ]}
+    >
+      <View style={[styles.picture, { backgroundColor: tint.soft }]}>
+        <Image source={{ uri: imageUrl }} style={styles.image} contentFit="contain" />
       </View>
-      <Text style={styles.label} numberOfLines={1}>
+      <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
         {label}
       </Text>
     </Pressable>
@@ -35,25 +47,38 @@ export function AacTile({ id, label, imageUrl, onPress }: AacTileProps) {
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    width: TILE_SIZE,
+  tile: {
+    width: TILE_WIDTH,
+    height: TILE_HEIGHT,
     alignItems: 'center',
-    gap: 4,
+    justifyContent: 'center',
+    gap: 6,
+    paddingTop: 10,
+    paddingBottom: 8,
+    paddingHorizontal: 6,
+    backgroundColor: colors.surface,
+    borderRadius: radii.tile,
+    borderWidth: 3,
+    ...shadows.card,
   },
-  imageWrapper: {
-    width: TILE_SIZE,
-    height: TILE_SIZE,
-    borderRadius: radii.lg,
+  pressed: {
+    transform: [{ scale: 0.96 }],
+  },
+  picture: {
+    width: 64,
+    height: 64,
+    borderRadius: radii.md,
     overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   image: {
-    width: '100%',
-    height: '100%',
+    width: 56,
+    height: 56,
   },
   label: {
-    fontFamily: fontFamily.extraBold,
-    fontSize: fontSize.base,
-    color: colors.text,
+    ...type.kidLabel,
+    color: colors.ink,
     textAlign: 'center',
   },
 });
