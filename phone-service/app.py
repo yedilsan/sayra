@@ -5,6 +5,7 @@ Run:  uvicorn app:app --host 127.0.0.1 --port 8001
 
 from __future__ import annotations
 
+import logging
 import os
 from contextlib import asynccontextmanager
 from functools import lru_cache
@@ -12,12 +13,14 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 
+from sayra_phones import debug
 from sayra_phones.analyzer import UnknownWordError, analyze
 from sayra_phones.audio import load_audio
 from sayra_phones.languages import PLANNED, SUPPORTED, English, normalize_code
 from sayra_phones.recognizer import ZipaRecognizer
 
 HERE = Path(__file__).resolve().parent
+logger = logging.getLogger("uvicorn.error")
 DEFAULT_MODEL = HERE / "models" / "zipa-cr-small-500k" / "model.onnx"
 MODEL_PATH = Path(os.environ.get("ZIPA_MODEL_PATH", DEFAULT_MODEL))
 # The model folder's own tokens.txt if the download brought one, else the copy shipped here
@@ -36,6 +39,8 @@ THREADS = int(os.environ.get("ZIPA_THREADS", "0"))
 # picked on speechocean762 test (zipa-cr-small-500k, 2026-12-15): children's false alarms
 # 21.3% -> 4.6%, recall of real mistakes 84.8% -> 41.7%, precision 9.3% -> 17.0%.
 ERROR_THRESHOLD = float(os.environ.get("ZIPA_ERROR_THRESHOLD", "0.01"))
+# When set, every request's audio and what ZIPA heard are saved in this folder.
+DEBUG_DIR = os.environ.get("PHONE_DEBUG_DIR")
 MAX_AUDIO_SECONDS = 15
 
 
@@ -113,4 +118,10 @@ async def analyze_endpoint(
         result = analyze(lang, recognizer, samples, word, ERROR_THRESHOLD)
     except UnknownWordError as exc:
         raise HTTPException(422, str(exc)) from exc
-    return result.to_dict()
+    out = result.to_dict()
+    logger.info("%r: heard /%s/, score %s", word, " ".join(out["heard"]), out["score"])
+    if DEBUG_DIR:
+        info = {"upload": debug.probe(data), **debug.describe(recognizer, samples), "result": out}
+        saved = debug.save(Path(DEBUG_DIR), data, audio.filename or "", samples, word, info)
+        logger.info("saved %s", saved)
+    return out
