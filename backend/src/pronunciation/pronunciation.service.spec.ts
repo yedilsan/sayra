@@ -14,8 +14,20 @@ const zipaResult: PhoneAnalysis = {
   ],
   heard: ['w', 'æ'],
   alignment: [
-    { status: 'substituted', expected: 'R', expectedIpa: 'ɹ', heard: 'w', index: 0 },
-    { status: 'correct', expected: 'AE1', expectedIpa: 'æ', heard: 'æ', index: 1 },
+    {
+      status: 'substituted',
+      expected: 'R',
+      expectedIpa: 'ɹ',
+      heard: 'w',
+      index: 0,
+    },
+    {
+      status: 'correct',
+      expected: 'AE1',
+      expectedIpa: 'æ',
+      heard: 'æ',
+      index: 1,
+    },
   ],
   errors: [{ index: 0, expected: 'ɹ', heard: 'w', type: 'substituted' }],
   score: 50,
@@ -36,28 +48,39 @@ function build(zipaLanguages: string | undefined) {
     getOrThrow: (key: string) => env[key],
   } as unknown as ConfigService;
   const prisma = {
-    pronunciationSession: { create: jest.fn(({ data }) => Promise.resolve({ id: 's1', ...data })) },
+    pronunciationSession: {
+      create: jest.fn(({ data }) => Promise.resolve({ id: 's1', ...data })),
+    },
   } as unknown as PrismaService;
-  const children = { findOwned: jest.fn().mockResolvedValue({}) } as unknown as ChildrenService;
-  const phone = { analyze: jest.fn().mockResolvedValue(zipaResult) } as unknown as PhoneServiceClient;
+  const children = {
+    findOwned: jest.fn().mockResolvedValue({}),
+  } as unknown as ChildrenService;
+  const phoneAnalyze = jest.fn().mockResolvedValue(zipaResult);
+  const phone = { analyze: phoneAnalyze } as unknown as PhoneServiceClient;
   const service = new PronunciationService(prisma, children, phone, config);
-  return { service, phone, prisma };
+  return { service, phoneAnalyze, prisma };
 }
 
-const audio = { buffer: Buffer.from('x'), originalname: 'recording.m4a', mimetype: 'audio/m4a' } as Express.Multer.File;
+const audio = {
+  buffer: Buffer.from('x'),
+  originalname: 'recording.m4a',
+  mimetype: 'audio/m4a',
+} as Express.Multer.File;
 
 describe('PronunciationService', () => {
   it('sends English to the ZIPA phone service when enabled', async () => {
-    const { service, phone } = build('EN');
+    const { service, phoneAnalyze } = build('EN');
     const session = await service.analyze('u1', audio, {
       childId: 'c1',
       targetWord: 'rabbit',
       language: Lang.EN,
     } as never);
 
-    expect(phone.analyze).toHaveBeenCalledWith(audio, 'rabbit', Lang.EN);
+    expect(phoneAnalyze).toHaveBeenCalledWith(audio, 'rabbit', Lang.EN);
     expect(session.transcript).toBe('wæ');
-    const feedback = JSON.parse(session.aiFeedback as string);
+    const feedback = JSON.parse(session.aiFeedback as string) as {
+      errors: unknown;
+    };
     // The fields the app already reads keep their names and types.
     expect(feedback).toMatchObject({
       accuracy: 50,
@@ -70,21 +93,33 @@ describe('PronunciationService', () => {
   });
 
   it('keeps Whisper for languages not listed', async () => {
-    const { service, phone } = build('EN');
+    const { service, phoneAnalyze } = build('EN');
     const whisper = jest
       .spyOn(service as never, 'analyzeWithWhisper')
-      .mockResolvedValue({ transcript: 'рыба', feedback: { accuracy: 90 } } as never);
-    await service.analyze('u1', audio, { childId: 'c1', targetWord: 'рыба', language: Lang.RU } as never);
+      .mockResolvedValue({
+        transcript: 'рыба',
+        feedback: { accuracy: 90 },
+      } as never);
+    await service.analyze('u1', audio, {
+      childId: 'c1',
+      targetWord: 'рыба',
+      language: Lang.RU,
+    } as never);
     expect(whisper).toHaveBeenCalled();
-    expect(phone.analyze).not.toHaveBeenCalled();
+    expect(phoneAnalyze).not.toHaveBeenCalled();
   });
 
   it('uses Whisper for everything when the flag is empty', async () => {
-    const { service, phone } = build(undefined);
-    jest
-      .spyOn(service as never, 'analyzeWithWhisper')
-      .mockResolvedValue({ transcript: 'rabbit', feedback: { accuracy: 90 } } as never);
-    await service.analyze('u1', audio, { childId: 'c1', targetWord: 'rabbit', language: Lang.EN } as never);
-    expect(phone.analyze).not.toHaveBeenCalled();
+    const { service, phoneAnalyze } = build(undefined);
+    jest.spyOn(service as never, 'analyzeWithWhisper').mockResolvedValue({
+      transcript: 'rabbit',
+      feedback: { accuracy: 90 },
+    } as never);
+    await service.analyze('u1', audio, {
+      childId: 'c1',
+      targetWord: 'rabbit',
+      language: Lang.EN,
+    } as never);
+    expect(phoneAnalyze).not.toHaveBeenCalled();
   });
 });

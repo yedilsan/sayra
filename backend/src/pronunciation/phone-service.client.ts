@@ -83,7 +83,10 @@ export class PhoneServiceClient {
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch (error) {
-      this.logger.error(`Phone service unreachable at ${this.baseUrl}`, error as Error);
+      this.logger.error(
+        `Phone service unreachable at ${this.baseUrl}`,
+        error as Error,
+      );
       throw new ServiceUnavailableException(
         'Pronunciation service is not running. Start phone-service (see README).',
       );
@@ -95,12 +98,22 @@ export class PhoneServiceClient {
 
     const detail = await response
       .json()
-      .then((body: { detail?: unknown }) => String(body?.detail ?? ''))
+      .then((body: { detail?: unknown }) =>
+        typeof body?.detail === 'string'
+          ? body.detail
+          : body?.detail == null
+            ? ''
+            : JSON.stringify(body.detail),
+      )
       .catch(() => '');
     if (response.status === 400 || response.status === 422) {
-      throw new BadRequestException(detail || 'Pronunciation service rejected the request');
+      throw new BadRequestException(
+        detail || 'Pronunciation service rejected the request',
+      );
     }
     this.logger.error(`Phone service error ${response.status}: ${detail}`);
-    throw new ServiceUnavailableException(detail || 'Pronunciation service failed');
+    throw new ServiceUnavailableException(
+      detail || 'Pronunciation service failed',
+    );
   }
 }

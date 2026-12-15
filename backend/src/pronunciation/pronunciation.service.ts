@@ -92,7 +92,11 @@ export class PronunciationService {
     audio: Express.Multer.File,
     dto: AnalyzePronunciationDto,
   ): Promise<{ transcript: string; feedback: PronunciationFeedback }> {
-    const result = await this.phoneService.analyze(audio, dto.targetWord, dto.language);
+    const result = await this.phoneService.analyze(
+      audio,
+      dto.targetWord,
+      dto.language,
+    );
     return {
       // What was heard, sound by sound, in IPA, e.g. "wæbət" for "rabbit".
       transcript: result.heard.join(''),
@@ -116,7 +120,11 @@ export class PronunciationService {
     dto: AnalyzePronunciationDto,
   ): Promise<{ transcript: string; feedback: PronunciationFeedback }> {
     const transcript = await this.transcribe(audio, dto.language);
-    const feedback = await this.compare(dto.targetWord, transcript, dto.language);
+    const feedback = await this.compare(
+      dto.targetWord,
+      transcript,
+      dto.language,
+    );
     return { transcript, feedback: { ...feedback, engine: 'whisper' } };
   }
 
@@ -173,7 +181,9 @@ export class PronunciationService {
     const match = text.match(/\{[\s\S]*\}/);
 
     try {
-      const parsed = JSON.parse(match ? match[0] : text) as Partial<PronunciationFeedback>;
+      const parsed = JSON.parse(
+        match ? match[0] : text,
+      ) as Partial<PronunciationFeedback>;
       return {
         accuracy: typeof parsed.accuracy === 'number' ? parsed.accuracy : 0,
         isCorrect: Boolean(parsed.isCorrect),
