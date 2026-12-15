@@ -1,0 +1,5 @@
+models/
+eval/results/
+__pycache__/
+.venv/
+*.pyc

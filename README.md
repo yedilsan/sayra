@@ -36,6 +36,8 @@ Five exercise types, 50 exercises total, all content localized in four languages
 ### Pronunciation Analysis
 Three practice modes — individual sounds, whole words, and picture naming — all routed through a single analysis pipeline: OpenAI Whisper transcribes the recording, Claude compares it against the target and returns an accuracy score with actionable feedback.
 
+For English there is a second, local engine (opt-in): the [ZIPA](https://github.com/lingjzhu/zipa) phone recognizer hears the individual sounds, they are aligned with the word's expected sounds from CMUdict, and each sound is marked correct, substituted (e.g. /ɹ/ said as /w/) or missing. It runs on the CPU of the machine that runs the backend, with no paid API. See [Phone-level scoring](#phone-level-scoring-zipa-english).
+
 ### Additional
 - **AI assistant** — a chat helper for parents, answering questions about speech disorders and home practice
 - **Speech therapist directory** — searchable by name, specialization, and city
@@ -73,6 +75,8 @@ sayra/
 ├── backend/          NestJS API — auth, AAC, exercises, pronunciation, AI, progress
 │   ├── prisma/       Schema, migrations, seed data
 │   └── src/          Feature modules
+├── phone-service/    Python service: ZIPA phone recognition + per-sound scoring
+│   └── eval/         Accuracy check on speechocean762
 ├── mobile/           React Native app (Expo)
 │   └── src/app/      Expo Router screens
 └── admin/            React + Vite admin panel (planned)
@@ -113,6 +117,10 @@ JWT_REFRESH_EXPIRES_IN=7d
 OPENAI_API_KEY=          # TTS + Whisper
 ANTHROPIC_API_KEY=       # AI assistant + pronunciation analysis
 
+# Phone-level scoring (optional, see below). Comma-separated: EN today.
+PRONUNCIATION_ZIPA_LANGUAGES=
+PHONE_SERVICE_URL=http://127.0.0.1:8001
+
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
@@ -130,6 +138,76 @@ npx expo start
 ```
 
 Scan the QR code with Expo Go. Note that `localhost` won't work from a phone — use your computer's local network IP (e.g. `http://192.168.1.5:3000`).
+
+### Phone-level scoring (ZIPA, English)
+
+`phone-service/` is a small FastAPI app. It takes the recording and the target word and
+returns, sound by sound, what was expected and what was heard:
+
+```json
+{"word": "rabbit", "heard": ["w", "æ", "b", "ə", "t"], "score": 80.0, "isCorrect": false,
+ "errors": [{"index": 0, "expected": "ɹ", "heard": "w", "type": "substituted"}],
+ "feedback": "Nice try! The /ɹ/ sound came out like /w/.", "tips": "Pull your tongue back ..."}
+```
+
+How it works: audio (m4a from the phone, wav, webm) → 16 kHz mono → ZIPA-CR small
+(64M parameters, ONNX, CC BY 4.0) → IPA symbols → aligned with the CMUdict pronunciation of the
+word, allowing normal American variants (flap in "water", weak vowels, r-coloured vowels,
+diphthongs written as two symbols). Single-sound targets (`r`, `sh`, `th`, ...) are supported.
+Russian, Kazakh and Japanese answer `422 planned` for now; each new language is one module in
+`phone-service/sayra_phones/languages/`.
+
+**1. Install (once).** Python 3.11–3.13, works on CPU, about 300 MB on disk.
+
+```bash
+cd phone-service
+python -m venv .venv
+# Windows PowerShell: .venv\Scripts\Activate.ps1     macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python scripts/download_assets.py          # ZIPA model from Hugging Face + CMUdict
+```
+
+`download_assets.py --precision int8` downloads a smaller, faster model (slightly less accurate).
+
+**2. Run.**
+
+```bash
+uvicorn app:app --host 127.0.0.1 --port 8001
+```
+
+`http://127.0.0.1:8001/health` should say `"status": "ok"`. Try it without the app:
+
+```bash
+curl -F "audio=@recording.m4a" -F "word=rabbit" -F "language=en" http://127.0.0.1:8001/analyze
+```
+
+**3. Switch the backend to it.** In `backend/.env` set `PRONUNCIATION_ZIPA_LANGUAGES=EN` and
+restart the backend. English recordings now go to the phone service; other languages still use
+Whisper + Claude. The response of `POST /pronunciation/analyze` keeps its shape: `aiFeedback`
+still has `accuracy`, `isCorrect`, `feedback` and `tips`, plus new fields `engine`, `expected`,
+`heard`, `errors` and `alignment`; `transcript` holds the heard sounds in IPA. If the phone
+service is not running, the endpoint answers `503` instead of falling back to paid APIs.
+
+**4. Measure accuracy on speechocean762.** speechocean762 is 5,000 English sentences, half of them
+by children aged 5–15, with every sound scored by five experts (CC BY 4.0, about 1.2 GB).
+
+```bash
+git clone https://github.com/jimbozhang/speechocean762 ../../speechocean762
+python eval/eval_speechocean762.py --data ../../speechocean762               # full test set, 2,500 sentences
+python eval/eval_speechocean762.py --data ../../speechocean762 --limit 300   # quick check
+python eval/eval_speechocean762.py --data ../../speechocean762 --oracle      # pipeline self-check, no model
+```
+
+It prints a table for all speakers, children and adults, and saves it to
+`eval/results/*-report.md` with per-sentence details next to it. Numbers in the table:
+precision and recall for finding sounds the experts marked wrong (average score below 1 of 2),
+recall with heavy accent counted too, false alarms on sounds all experts called perfect, and the
+correlation with expert scores (phone and sentence level).
+
+**Tests:** `pip install -r requirements-dev.txt && python -m pytest tests` (no model needed).
+
+Credits: ZIPA by Jian Zhu et al. (model CC BY 4.0, code MIT); CMUdict (Carnegie Mellon
+University, BSD-style licence); speechocean762 by Zhang et al. (CC BY 4.0).
 
 ---
 
@@ -168,7 +246,7 @@ Language is chosen on first launch and can be changed anytime from the profile s
 - [ ] ARASAAC pictograms replacing placeholder imagery
 - [ ] Admin panel for content management
 - [ ] Video demonstrations for articulation and breathing exercises
-- [ ] Phoneme-level pronunciation scoring (research track — see below)
+- [ ] Phoneme-level pronunciation scoring (research track — see below); English with ZIPA is in `phone-service/`
 - [ ] Docker setup and production deployment
 
 ### Research Direction

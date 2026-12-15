@@ -1,0 +1,102 @@
+import io
+import shutil
+import subprocess
+import wave
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+import app as service
+from sayra_phones.audio import load_audio
+from sayra_phones.languages.en import English
+
+
+class Fake:
+    name = "fake/model.onnx"
+
+    def __init__(self):
+        self.seen = []
+
+    def recognize(self, samples):
+        self.seen.append(samples)
+        return list("▁wæbət")
+
+
+def tone_wav(seconds=1.0, rate=44100) -> bytes:
+    t = np.arange(int(seconds * rate)) / rate
+    pcm = (0.3 * np.sin(2 * np.pi * 220 * t) * 32767).astype(np.int16)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(pcm.tobytes())
+    return buf.getvalue()
+
+
+@pytest.fixture()
+def client(monkeypatch):
+    fake = Fake()
+    lang = English()
+    lang.add_pronunciation("rabbit", "R AE1 B AH0 T".split())
+    monkeypatch.setattr(service, "get_recognizer", lambda: fake)
+    monkeypatch.setattr(service, "get_english", lambda: lang)
+    with TestClient(service.app) as c:
+        c.fake = fake
+        yield c
+
+
+def test_load_audio_resamples_to_16k_mono():
+    samples = load_audio(tone_wav(1.0, 44100))
+    assert samples.dtype == np.float32
+    assert abs(samples.size - 16000) < 200
+    assert 0.2 < np.abs(samples).max() < 0.35
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg needed to make an m4a")
+def test_load_audio_reads_m4a_from_phone(tmp_path):
+    wav = tmp_path / "in.wav"
+    wav.write_bytes(tone_wav(1.0, 48000))
+    m4a = tmp_path / "rec.m4a"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(wav), "-c:a", "aac", str(m4a)], check=True)
+    samples = load_audio(m4a.read_bytes())
+    assert abs(samples.size - 16000) < 1200  # AAC adds a little padding
+
+
+def test_analyze_endpoint(client):
+    res = client.post(
+        "/analyze",
+        data={"word": "rabbit", "language": "EN"},
+        files={"audio": ("recording.m4a", tone_wav(), "audio/m4a")},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["isCorrect"] is False
+    assert body["score"] == 80.0
+    assert body["heard"] == ["w", "æ", "b", "ə", "t"]
+    assert body["errors"][0] == {"index": 0, "expected": "ɹ", "heard": "w", "type": "substituted"}
+    assert [p["ipa"] for p in body["expected"]] == ["ɹ", "æ", "b", "ə", "t"]
+    assert client.fake.seen[0].size > 15000
+
+
+def test_unknown_word_is_422(client):
+    res = client.post("/analyze", data={"word": "qwzx"}, files={"audio": ("a.wav", tone_wav(), "audio/wav")})
+    assert res.status_code == 422
+
+
+def test_planned_language_is_422(client):
+    res = client.post(
+        "/analyze", data={"word": "рыба", "language": "RU"}, files={"audio": ("a.wav", tone_wav(), "audio/wav")}
+    )
+    assert res.status_code == 422
+    assert "planned" in res.json()["detail"]
+
+
+def test_bad_audio_is_400(client):
+    res = client.post("/analyze", data={"word": "rabbit"}, files={"audio": ("a.m4a", b"not audio", "audio/m4a")})
+    assert res.status_code == 400
+
+
+def test_health(client):
+    assert client.get("/health").json()["status"] == "ok"

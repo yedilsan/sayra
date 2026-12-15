@@ -6,6 +6,7 @@ import OpenAI, { toFile } from 'openai';
 import { ChildrenService } from '../children/children.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AnalyzePronunciationDto } from './dto/analyze-pronunciation.dto';
+import { PhoneAnalysis, PhoneServiceClient } from './phone-service.client';
 
 const WHISPER_LANGUAGE: Record<Lang, string> = {
   RU: 'ru',
@@ -19,18 +20,45 @@ interface PronunciationFeedback {
   isCorrect: boolean;
   feedback: string;
   tips: string;
+  /** Extra fields from the ZIPA engine; the app can ignore them. */
+  engine?: 'whisper' | 'zipa';
+  model?: string;
+  expected?: PhoneAnalysis['expected'];
+  heard?: string[];
+  errors?: PhoneAnalysis['errors'];
+  alignment?: PhoneAnalysis['alignment'];
+}
+
+const LANGS = new Set<string>(Object.values(Lang));
+
+/**
+ * PRONUNCIATION_ZIPA_LANGUAGES=EN sends English recordings to the local ZIPA phone
+ * service instead of Whisper + Claude. Empty (default) keeps the old path everywhere.
+ */
+function parseZipaLanguages(value: string | undefined): Set<Lang> {
+  return new Set(
+    (value ?? '')
+      .split(',')
+      .map((code) => code.trim().toUpperCase())
+      .filter((code): code is Lang => LANGS.has(code)),
+  );
 }
 
 @Injectable()
 export class PronunciationService {
   private readonly openai: OpenAI;
   private readonly anthropic: Anthropic;
+  private readonly zipaLanguages: Set<Lang>;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly childrenService: ChildrenService,
+    private readonly phoneService: PhoneServiceClient,
     configService: ConfigService,
   ) {
+    this.zipaLanguages = parseZipaLanguages(
+      configService.get<string>('PRONUNCIATION_ZIPA_LANGUAGES'),
+    );
     this.openai = new OpenAI({
       apiKey: configService.getOrThrow<string>('OPENAI_API_KEY'),
     });
@@ -45,8 +73,9 @@ export class PronunciationService {
     dto: AnalyzePronunciationDto,
   ) {
     await this.childrenService.findOwned(dto.childId, userId);
-    const transcript = await this.transcribe(audio, dto.language);
-    const feedback = await this.compare(dto.targetWord, transcript, dto.language);
+    const { transcript, feedback } = this.zipaLanguages.has(dto.language)
+      ? await this.analyzeWithZipa(audio, dto)
+      : await this.analyzeWithWhisper(audio, dto);
 
     return this.prisma.pronunciationSession.create({
       data: {
@@ -57,6 +86,38 @@ export class PronunciationService {
         aiFeedback: JSON.stringify(feedback),
       },
     });
+  }
+
+  private async analyzeWithZipa(
+    audio: Express.Multer.File,
+    dto: AnalyzePronunciationDto,
+  ): Promise<{ transcript: string; feedback: PronunciationFeedback }> {
+    const result = await this.phoneService.analyze(audio, dto.targetWord, dto.language);
+    return {
+      // What was heard, sound by sound, in IPA, e.g. "wæbət" for "rabbit".
+      transcript: result.heard.join(''),
+      feedback: {
+        accuracy: result.score,
+        isCorrect: result.isCorrect,
+        feedback: result.feedback,
+        tips: result.tips,
+        engine: 'zipa',
+        model: result.model,
+        expected: result.expected,
+        heard: result.heard,
+        errors: result.errors,
+        alignment: result.alignment,
+      },
+    };
+  }
+
+  private async analyzeWithWhisper(
+    audio: Express.Multer.File,
+    dto: AnalyzePronunciationDto,
+  ): Promise<{ transcript: string; feedback: PronunciationFeedback }> {
+    const transcript = await this.transcribe(audio, dto.language);
+    const feedback = await this.compare(dto.targetWord, transcript, dto.language);
+    return { transcript, feedback: { ...feedback, engine: 'whisper' } };
   }
 
   private async transcribe(

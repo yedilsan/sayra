@@ -1,0 +1,111 @@
+"""Say Ra phone service: POST audio + target word, get per-sound pronunciation results.
+
+Run:  uvicorn app:app --host 127.0.0.1 --port 8001
+"""
+
+from __future__ import annotations
+
+import os
+from contextlib import asynccontextmanager
+from functools import lru_cache
+from pathlib import Path
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+
+from sayra_phones.analyzer import UnknownWordError, analyze
+from sayra_phones.audio import load_audio
+from sayra_phones.languages import PLANNED, SUPPORTED, English, normalize_code
+from sayra_phones.recognizer import ZipaRecognizer
+
+HERE = Path(__file__).resolve().parent
+DEFAULT_MODEL = HERE / "models" / "zipa-cr-small-500k" / "model.onnx"
+MODEL_PATH = Path(os.environ.get("ZIPA_MODEL_PATH", DEFAULT_MODEL))
+# The model folder's own tokens.txt if the download brought one, else the copy shipped here
+# (identical to ipa_simplified/tokens.txt in github.com/lingjzhu/zipa, MIT licence).
+_model_tokens = MODEL_PATH.parent / "tokens.txt"
+TOKENS_PATH = Path(
+    os.environ.get(
+        "ZIPA_TOKENS_PATH",
+        _model_tokens if _model_tokens.exists() else HERE / "sayra_phones" / "zipa_tokens.txt",
+    )
+)
+CMUDICT_PATH = Path(os.environ.get("CMUDICT_PATH", HERE / "models" / "cmudict.dict"))
+THREADS = int(os.environ.get("ZIPA_THREADS", "0"))
+MAX_AUDIO_SECONDS = 15
+
+
+@lru_cache(maxsize=1)
+def get_recognizer() -> ZipaRecognizer:
+    return ZipaRecognizer(MODEL_PATH, TOKENS_PATH, threads=THREADS)
+
+
+@lru_cache(maxsize=1)
+def get_english() -> English:
+    if not CMUDICT_PATH.exists():
+        raise FileNotFoundError(
+            f"CMUdict not found at {CMUDICT_PATH}. Run: python scripts/download_assets.py"
+        )
+    return English(CMUDICT_PATH)
+
+
+def get_language(code: str):
+    code = normalize_code(code)
+    if code == "en":
+        return get_english()
+    if code in PLANNED:
+        raise HTTPException(422, f"language '{code}' is planned but not supported yet")
+    raise HTTPException(422, f"unknown language '{code}'")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Load once at start so the first child doesn't wait; missing files show up in the log.
+    try:
+        get_recognizer()
+        get_english()
+    except FileNotFoundError as exc:
+        print(f"[phone-service] {exc}")
+    yield
+
+
+app = FastAPI(title="Say Ra phone service", lifespan=lifespan)
+
+
+@app.get("/health")
+def health() -> dict:
+    status = {"languages": list(SUPPORTED), "planned": list(PLANNED)}
+    try:
+        status["model"] = get_recognizer().name
+        status["lexiconWords"] = get_english().lexicon_size
+        status["status"] = "ok"
+    except FileNotFoundError as exc:
+        status["status"] = "missing-assets"
+        status["error"] = str(exc)
+    return status
+
+
+@app.post("/analyze")
+async def analyze_endpoint(
+    audio: UploadFile = File(...),
+    word: str = Form(...),
+    language: str = Form("en"),
+) -> dict:
+    lang = get_language(language)
+    try:
+        recognizer = get_recognizer()
+    except FileNotFoundError as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+    data = await audio.read()
+    try:
+        samples = load_audio(data)
+    except Exception as exc:  # PyAV raises many error types for bad files
+        raise HTTPException(400, f"could not read audio: {exc}") from exc
+    if samples.size > MAX_AUDIO_SECONDS * 16000:
+        raise HTTPException(400, f"audio longer than {MAX_AUDIO_SECONDS} s")
+
+    try:
+        result = analyze(lang, recognizer, samples, word)
+    except UnknownWordError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return result.to_dict()
