@@ -117,6 +117,7 @@
     "next": "Next",
     "permissionDenied": "Microphone permission is needed to record.",
     "analyzeFailed": "Couldn't check that recording. Please try again.",
+    "noSpeech": "I couldn't hear anything. Check the microphone and say the word again a bit louder.",
     "again": "Again",
     "forParent": "For the parent"
   },

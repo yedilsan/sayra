@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import {
@@ -99,11 +100,17 @@ export default function PronunciationSessionScreen() {
         : null;
       setFeedback(parsed);
       setPhase('result');
-    } catch {
+    } catch (err) {
       if (!isMounted.current) {
         return;
       }
-      setError(t('pronunciation.analyzeFailed'));
+      // The backend answers NO_SPEECH for a silent recording or a dead microphone.
+      const code = isAxiosError<{ code?: string }>(err)
+        ? err.response?.data?.code
+        : undefined;
+      setError(
+        t(code === 'NO_SPEECH' ? 'pronunciation.noSpeech' : 'pronunciation.analyzeFailed'),
+      );
       setPhase('idle');
     }
   }

@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { api } from './client';
 import type { Lang, PronunciationSession } from '@/types';
 
@@ -22,6 +24,16 @@ export async function analyzePronunciation({
   form.append('childId', childId);
   form.append('targetWord', targetWord);
   form.append('language', language);
+  if (Platform.OS === 'web') {
+    // In a browser the recorder gives a blob: URL (usually webm), and FormData needs the
+    // real Blob; the browser also sets the multipart boundary itself.
+    const blob = await (await fetch(audioUri)).blob();
+    const ext = blob.type.includes('webm') ? 'webm' : blob.type.includes('ogg') ? 'ogg' : 'm4a';
+    form.append('audio', blob, `recording.${ext}`);
+    const { data } = await api.post<PronunciationSession>('/pronunciation/analyze', form);
+    return data;
+  }
+
   // React Native's FormData accepts this {uri, name, type} shape for file parts.
   form.append('audio', {
     uri: audioUri,
