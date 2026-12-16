@@ -49,10 +49,11 @@ function build(zipaLanguages: string | undefined, withKeys = true) {
     get: (key: string) => env[key],
     getOrThrow: (key: string) => env[key],
   } as unknown as ConfigService;
+  const createSession = jest.fn(({ data }) =>
+    Promise.resolve({ id: 's1', ...data }),
+  );
   const prisma = {
-    pronunciationSession: {
-      create: jest.fn(({ data }) => Promise.resolve({ id: 's1', ...data })),
-    },
+    pronunciationSession: { create: createSession },
   } as unknown as PrismaService;
   const children = {
     findOwned: jest.fn().mockResolvedValue({}),
@@ -60,7 +61,7 @@ function build(zipaLanguages: string | undefined, withKeys = true) {
   const phoneAnalyze = jest.fn().mockResolvedValue(zipaResult);
   const phone = { analyze: phoneAnalyze } as unknown as PhoneServiceClient;
   const service = new PronunciationService(prisma, children, phone, config);
-  return { service, phoneAnalyze, prisma };
+  return { service, phoneAnalyze, prisma, createSession };
 }
 
 const audio = {
@@ -168,7 +169,7 @@ describe('PronunciationService', () => {
     });
 
     it('answers 503 for Whisper languages and saves nothing', async () => {
-      const { service, phoneAnalyze, prisma } = build('EN', false);
+      const { service, phoneAnalyze, createSession } = build('EN', false);
       await expect(
         service.analyze('u1', audio, {
           childId: 'c1',
@@ -180,7 +181,7 @@ describe('PronunciationService', () => {
         response: { code: AI_KEY_MISSING, key: 'OPENAI_API_KEY' },
       });
       expect(phoneAnalyze).not.toHaveBeenCalled();
-      expect(prisma.pronunciationSession.create).not.toHaveBeenCalled();
+      expect(createSession).not.toHaveBeenCalled();
     });
   });
 });

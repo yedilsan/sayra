@@ -41,7 +41,8 @@ describe('api keys', () => {
       expect(e.getResponse()).toMatchObject({
         code: AI_KEY_MISSING,
         key: 'ANTHROPIC_API_KEY',
-        message: 'Chat is not available: ANTHROPIC_API_KEY is not set on the server.',
+        message:
+          'Chat is not available: ANTHROPIC_API_KEY is not set on the server.',
       });
     }
   });
@@ -60,7 +61,7 @@ describe('api keys', () => {
   });
 
   it('warns once per missing key at startup', () => {
-    const warn = jest.fn();
+    const warn = jest.fn<void, [string]>();
     expect(
       warnAboutMissingApiKeys(config({ OPENAI_API_KEY: 'sk-1' }), { warn }),
     ).toEqual(['ANTHROPIC_API_KEY']);

@@ -120,8 +120,7 @@ export class PronunciationService {
     // Check both keys first, so a missing Claude key doesn't cost a Whisper call.
     const openai = this.openai();
     const anthropic = this.anthropic();
-    const transcript = await this.transcribe(
-      openai,audio, dto.language);
+    const transcript = await this.transcribe(openai, audio, dto.language);
     const feedback = await this.compare(
       anthropic,
       dto.targetWord,
