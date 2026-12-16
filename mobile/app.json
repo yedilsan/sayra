@@ -8,6 +8,7 @@
     "scheme": "sayra",
     "userInterfaceStyle": "automatic",
     "android": {
+      "package": "com.yedilsan.sayra",
       "adaptiveIcon": {
         "backgroundColor": "#F4F7FA",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -17,6 +18,7 @@
       "predictiveBackGestureEnabled": false
     },
     "ios": {
+      "bundleIdentifier": "com.yedilsan.sayra",
       "icon": "./assets/expo.icon",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Say Ra uses the microphone to record pronunciation practice attempts."
@@ -39,7 +41,8 @@
       "expo-audio",
       "expo-secure-store",
       "expo-localization",
-      "expo-asset"
+      "expo-asset",
+      "./plugins/with-cleartext-traffic"
     ],
     "experiments": {
       "typedRoutes": true,
