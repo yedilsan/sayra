@@ -30,6 +30,40 @@ The backend must be running (`cd ../backend && npm run start:dev`) and seeded
 **Tests:** `npm test` checks the pronunciation result logic (`src/utils/sound-breakdown.ts`)
 with Node's built-in test runner. Needs Node 22.6 or newer, no extra packages.
 
+## Building with EAS
+
+Cloud builds go through [EAS Build](https://docs.expo.dev/build/introduction/). Profiles live
+in `eas.json`:
+
+| Profile      | Output                                     | Use                          |
+| ------------ | ------------------------------------------ | ---------------------------- |
+| `preview`    | Android `.apk`, internal distribution      | install on your own phone    |
+| `production` | Android `.aab` / iOS store build           | Google Play / App Store      |
+
+One-time setup (from `mobile/`):
+
+```bash
+npm install -g eas-cli
+eas login
+eas init          # creates the project in your Expo account and writes extra.eas.projectId to app.json
+```
+
+The `.env` file is not uploaded, so set the backend URL for the build in Expo instead:
+
+```bash
+eas env:set --environment preview --name EXPO_PUBLIC_API_URL --value http://<your-LAN-IP>:3000 --visibility plaintext
+```
+
+Then build and install:
+
+```bash
+eas build --platform android --profile preview
+```
+
+Non-production Android builds allow plain `http://` (see `plugins/with-cleartext-traffic.js`)
+so the APK can reach a backend on your LAN. `production` keeps Android's default and needs
+an `https://` backend.
+
 ## Structure
 
 ```
