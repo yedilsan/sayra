@@ -172,6 +172,16 @@
     "editName": "Ваше имя",
     "saveName": "Сохранить",
     "addChildShort": "Добавить",
-    "thisWeek": "За неделю"
+    "thisWeek": "За неделю",
+    "soundsTitle": "Звуки за неделю",
+    "soundsHint": "Сколько попыток со звуком получилось за последние 7 дней",
+    "soundsEmpty": "Пока нет попыток со звуками r, sh, l, s и th. Они появятся после занятий «Звуки» и «Слова».",
+    "soundExample": "как в «{{word}}»",
+    "soundCorrect": "{{correct}} из {{attempts}} верно",
+    "soundNoneThisWeek": "На этой неделе не было, до этого {{percent}}%",
+    "soundUp": "+{{change}}% к прошлой неделе",
+    "soundDown": "−{{change}}% к прошлой неделе",
+    "soundSame": "как на прошлой неделе",
+    "soundLastWeek": "на прошлой неделе {{percent}}%"
   }
 }

@@ -172,6 +172,16 @@
     "editName": "Сіздің атыңыз",
     "saveName": "Сақтау",
     "addChildShort": "Қосу",
-    "thisWeek": "Осы аптада"
+    "thisWeek": "Осы аптада",
+    "soundsTitle": "Аптадағы дыбыстар",
+    "soundsHint": "Соңғы 7 күнде әр дыбыспен қанша талпыныс дұрыс шықты",
+    "soundsEmpty": "r, sh, l, s және th дыбыстарымен әзірге талпыныс жоқ. Олар «Дыбыстар» мен «Сөздер» жаттығуларынан кейін пайда болады.",
+    "soundExample": "«{{word}}» сөзіндегідей",
+    "soundCorrect": "{{attempts}} талпыныстың {{correct}}-і дұрыс",
+    "soundNoneThisWeek": "Осы аптада болмады, бұрын {{percent}}%",
+    "soundUp": "Өткен аптаға қарағанда +{{change}}%",
+    "soundDown": "Өткен аптаға қарағанда −{{change}}%",
+    "soundSame": "өткен аптадағыдай",
+    "soundLastWeek": "өткен аптада {{percent}}%"
   }
 }

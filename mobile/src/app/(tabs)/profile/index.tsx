@@ -12,12 +12,14 @@ import { Chip } from '@/components/Chip';
 import { Icon } from '@/components/Icon';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SettingsToggle } from '@/components/SettingsToggle';
+import { SoundProgressCard } from '@/components/SoundProgressCard';
 import { TextField } from '@/components/TextField';
 import { WeeklyBarChart } from '@/components/WeeklyBarChart';
 import { useChildren } from '@/hooks/useChildren';
 import { useLogout } from '@/hooks/useLogout';
 import { useProgressSessions, useProgressSummary } from '@/hooks/useProgress';
 import { LANG_LABELS } from '@/constants/languages';
+import { usesSoundSteps } from '@/content/sound-practice';
 import { SUPPORTED_LANGS } from '@/i18n';
 import { useAuthStore } from '@/store/auth-store';
 import { useChildStore } from '@/store/child-store';
@@ -53,6 +55,9 @@ export default function ProfileScreen() {
   );
 
   const summary = summaryQuery.data;
+  const practiceLang = user?.language ?? 'EN';
+  // Per-sound data exists only where sounds are scored one by one (English for now).
+  const showSounds = (summary?.soundProgress?.length ?? 0) > 0 || usesSoundSteps(practiceLang);
   const nameChanged = name.trim().length > 0 && name.trim() !== user?.name;
 
   const stats = [
@@ -127,6 +132,10 @@ export default function ProfileScreen() {
                 <Text style={styles.cardTitle}>{t('profile.thisWeek')}</Text>
                 <WeeklyBarChart buckets={buckets} />
               </Card>
+
+              {showSounds ? (
+                <SoundProgressCard progress={summary?.soundProgress} lang={practiceLang} />
+              ) : null}
             </>
           )}
         </View>

@@ -161,6 +161,25 @@ export interface ProgressSummary {
   totalPracticeSeconds: number;
   pronunciationAttempts: number;
   averagePronunciationAccuracy: number | null;
+  /** Per sound (r, sh, l…), only sounds tried in the last two weeks. English for now. */
+  soundProgress?: SoundProgress[];
+}
+
+export interface SoundWeek {
+  /** Recordings where the sound came up. */
+  attempts: number;
+  /** Of those, recordings where every place of the sound was said right. */
+  correct: number;
+}
+
+export interface SoundProgress {
+  /** Same id as the "Sounds" practice, e.g. "r" or "sh". */
+  sound: string;
+  language: Lang;
+  /** The last 7 days. */
+  thisWeek: SoundWeek;
+  /** The 7 days before that. */
+  lastWeek: SoundWeek;
 }
 
 export type ProgressSession =
