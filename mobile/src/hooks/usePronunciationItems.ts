@@ -1,0 +1,56 @@
+import { useQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+
+import { getPronunciationWords } from '@/api/pronunciation';
+import {
+  getPronunciationItems,
+  type PronunciationItem,
+  type PronunciationTypeId,
+} from '@/content/pronunciation-word-bank';
+import { useAuthStore } from '@/store/auth-store';
+import type { Lang } from '@/types';
+
+/** Languages whose "words" practice takes random words from the AAC cards. */
+const AAC_WORD_LANGS: Lang[] = ['EN'];
+export const WORDS_PER_SESSION = 5;
+
+export function usesAacWords(type: PronunciationTypeId, lang: Lang): boolean {
+  return type === 'words' && AAC_WORD_LANGS.includes(lang);
+}
+
+/**
+ * The words for one practice session. English "words" come from the AAC cards, 5 random
+ * ones each time the screen opens; everything else (sounds, picture, other languages)
+ * uses the built-in list. If the backend can't give words, the built-in list is used too.
+ */
+export function usePronunciationItems(
+  type: PronunciationTypeId,
+  lang: Lang,
+): { items: PronunciationItem[]; isLoading: boolean } {
+  const fromAac = usesAacWords(type, lang);
+  const accessToken = useAuthStore((state) => state.accessToken);
+  // A new key on every visit to the screen, so each session gets new random words.
+  const [sessionKey] = useState(() => Date.now());
+
+  const query = useQuery({
+    queryKey: ['pronunciation', 'words', lang, sessionKey],
+    queryFn: () => getPronunciationWords(lang, WORDS_PER_SESSION),
+    enabled: fromAac && !!accessToken,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: 1,
+  });
+
+  const builtIn = useMemo(() => getPronunciationItems(type, lang), [type, lang]);
+
+  if (!fromAac) {
+    return { items: builtIn, isLoading: false };
+  }
+  if (query.isPending && query.fetchStatus === 'fetching') {
+    return { items: [], isLoading: true };
+  }
+  if (query.data && query.data.length > 0) {
+    return { items: query.data.map((w) => ({ word: w.word })), isLoading: false };
+  }
+  return { items: builtIn, isLoading: false };
+}

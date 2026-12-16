@@ -12,6 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel, Field
 
 from sayra_phones import debug
 from sayra_phones.analyzer import UnknownWordError, analyze
@@ -99,6 +100,26 @@ def health() -> dict:
         status["status"] = "missing-assets"
         status["error"] = str(exc)
     return status
+
+
+class LexiconQuery(BaseModel):
+    language: str = "en"
+    words: list[str] = Field(default_factory=list, max_length=1000)
+
+
+@app.post("/lexicon/known")
+def lexicon_known(query: LexiconQuery) -> dict:
+    """Which of these words can be scored (the backend uses it to pick practice words)."""
+    try:
+        lang = get_language(query.language)
+    except FileNotFoundError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    known: list[str] = []
+    unknown: list[str] = []
+    for word in query.words:
+        entry = lang.lookup(word)
+        (known if entry is not None and not entry.is_sound else unknown).append(word)
+    return {"language": normalize_code(query.language), "known": known, "unknown": unknown}
 
 
 @app.post("/analyze")

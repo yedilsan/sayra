@@ -46,3 +46,19 @@ describe('PhoneServiceClient', () => {
     );
   });
 });
+
+describe('PhoneServiceClient.knownWords', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('returns the words phone-service can score', async () => {
+    respond(200, { language: 'en', known: ['Mom'], unknown: ['Qwzx'] });
+    await expect(
+      client().knownWords(['Mom', 'Qwzx'], Lang.EN),
+    ).resolves.toEqual(['Mom']);
+  });
+
+  it('throws when phone-service fails', async () => {
+    respond(503, { detail: 'missing' });
+    await expect(client().knownWords(['Mom'], Lang.EN)).rejects.toThrow();
+  });
+});
