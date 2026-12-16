@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -20,6 +21,11 @@ export class CreateAacCardDto {
   @IsInt()
   @Min(0)
   order?: number;
+
+  /** Core words are always shown in the AAC board's carousel. */
+  @IsOptional()
+  @IsBoolean()
+  isCore?: boolean;
 
   @IsOptional()
   @IsString()

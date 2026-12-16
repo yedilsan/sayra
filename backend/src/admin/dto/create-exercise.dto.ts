@@ -1,5 +1,8 @@
 import { MediaType } from '@prisma/client';
+import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsEnum,
   IsInt,
   IsOptional,
@@ -9,7 +12,9 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
+import { OptionImageDto } from './option-image.dto';
 
 export class CreateExerciseDto {
   @IsUUID()
@@ -101,4 +106,12 @@ export class CreateExerciseDto {
   @IsInt()
   @Min(0)
   order?: number;
+
+  /** Answer pictures for "Listen and Point". Send null to remove them. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ValidateNested({ each: true })
+  @Type(() => OptionImageDto)
+  optionImages?: OptionImageDto[] | null;
 }
