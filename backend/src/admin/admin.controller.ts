@@ -20,10 +20,12 @@ import { AdminService } from './admin.service';
 import { CreateAacCardDto } from './dto/create-aac-card.dto';
 import { CreateAacCategoryDto } from './dto/create-aac-category.dto';
 import { CreateExerciseDto } from './dto/create-exercise.dto';
+import { CreateExerciseTypeDto } from './dto/create-exercise-type.dto';
 import { CreateSpecialistDto } from './dto/create-specialist.dto';
 import { UpdateAacCardDto } from './dto/update-aac-card.dto';
 import { UpdateAacCategoryDto } from './dto/update-aac-category.dto';
 import { UpdateExerciseDto } from './dto/update-exercise.dto';
+import { UpdateExerciseTypeDto } from './dto/update-exercise-type.dto';
 import { UpdateSpecialistDto } from './dto/update-specialist.dto';
 
 @ApiBearerAuth()
@@ -118,6 +120,49 @@ export class AdminController {
   @HttpCode(HttpStatus.NO_CONTENT)
   removeExercise(@Param('id') id: string) {
     return this.adminService.removeExercise(id);
+  }
+
+  // Exercise types
+
+  @Get('exercise-types')
+  findExerciseTypes() {
+    return this.adminService.findExerciseTypes();
+  }
+
+  @Get('exercise-types/:id')
+  findExerciseType(@Param('id') id: string) {
+    return this.adminService.findExerciseTypeById(id);
+  }
+
+  @Post('exercise-types')
+  createExerciseType(@Body() dto: CreateExerciseTypeDto) {
+    return this.adminService.createExerciseType(dto);
+  }
+
+  @Patch('exercise-types/:id')
+  updateExerciseType(
+    @Param('id') id: string,
+    @Body() dto: UpdateExerciseTypeDto,
+  ) {
+    return this.adminService.updateExerciseType(id, dto);
+  }
+
+  @Delete('exercise-types/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  removeExerciseType(@Param('id') id: string) {
+    return this.adminService.removeExerciseType(id);
+  }
+
+  // Users (read only)
+
+  @Get('users')
+  findUsers() {
+    return this.adminService.findUsers();
+  }
+
+  @Get('stats')
+  getStats() {
+    return this.adminService.getStats();
   }
 
   // Specialists

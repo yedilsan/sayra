@@ -63,8 +63,8 @@ For English there is a second, local engine (opt-in): the [ZIPA](https://github.
 - i18next for interface localization
 - expo-audio for recording and playback
 
-**Admin Panel** *(planned)*
-- React + Vite
+**Admin Panel**
+- React + Vite + TypeScript, React Router
 
 ---
 
@@ -79,7 +79,7 @@ sayra/
 │   └── eval/         Accuracy check on speechocean762
 ├── mobile/           React Native app (Expo)
 │   └── src/app/      Expo Router screens
-└── admin/            React + Vite admin panel (planned)
+└── admin/            React + Vite admin panel for content
 ```
 
 ---
@@ -123,6 +123,9 @@ ANTHROPIC_API_KEY=       # AI assistant + Whisper scoring (languages not in PRON
 PRONUNCIATION_ZIPA_LANGUAGES=
 PHONE_SERVICE_URL=http://127.0.0.1:8001
 
+# Optional. Picture and video uploads from the admin panel. Without all three
+# the server still starts, POST /admin/uploads answers 503 (code UPLOADS_DISABLED)
+# and the panel asks for a link instead.
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
@@ -140,6 +143,45 @@ npx expo start
 ```
 
 Scan the QR code with Expo Go. Note that `localhost` won't work from a phone — use your computer's local network IP (e.g. `http://192.168.1.5:3000`).
+
+### Admin panel
+
+```bash
+cd admin
+npm install
+cp .env.example .env     # VITE_API_URL, http://localhost:3000 by default
+npm run dev              # http://localhost:5173
+```
+
+Only accounts with the `ADMIN` role can sign in; a parent account is turned away.
+
+**First admin.** `npx prisma db seed` creates `admin@sayra.com` with the password
+`admin123`. Change it before the backend is reachable by anyone else:
+
+```bash
+node scripts/reset-password.js --email admin@sayra.com --password <new password>
+```
+
+To make an existing account an admin (or take the role back with `--revoke`):
+
+```bash
+cd backend
+node scripts/make-admin.js --email you@example.com
+```
+
+The role is inside the access token, so sign in again after the change.
+
+> Running `npx prisma db seed` again deletes and recreates the exercises, exercise
+> types, AAC cards and specialists, so edits made in the panel are lost.
+
+What the panel does:
+
+| Section | |
+|---|---|
+| Specialists | Add, edit and delete the therapist directory, with photo, city, coordinates and specializations |
+| Exercises | Edit texts in RU/KZ/JA/EN, media, difficulty and order; answer pictures for Listen & Point; exercise types |
+| AAC cards | Edit words in four languages, pictures, category, order and the core-word flag; categories |
+| Users | Read-only list of accounts and children, with session counts and a 7-day activity figure |
 
 ### Phone-level scoring (ZIPA, English)
 
@@ -288,7 +330,7 @@ University, BSD-style licence); speechocean762 by Zhang et al. (CC BY 4.0).
 | AI | `POST /ai/chat` |
 | Specialists | `GET /specialists`, `/specialists/:id` |
 | Progress | `GET /progress/:childId`, `/progress/:childId/sessions` |
-| Admin | CRUD for AAC categories, cards, exercises, specialists (ADMIN role only) |
+| Admin | CRUD for AAC categories, cards, exercises, exercise types, specialists; `GET /admin/users`, `/admin/stats`; `POST /admin/uploads`, `GET /admin/uploads/status` (ADMIN role only) |
 
 Full interactive documentation available at `/api` when the backend is running.
 
@@ -308,7 +350,7 @@ Language is chosen on first launch and can be changed anytime from the profile s
 ## Roadmap
 
 - [ ] ARASAAC pictograms replacing placeholder imagery
-- [ ] Admin panel for content management
+- [x] Admin panel for content management
 - [ ] Video demonstrations for articulation and breathing exercises
 - [ ] Phoneme-level pronunciation scoring (research track — see below); English with ZIPA is in `phone-service/`
 - [ ] Docker setup and production deployment

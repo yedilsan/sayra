@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -8,10 +9,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateAacCardDto } from './dto/create-aac-card.dto';
 import { CreateAacCategoryDto } from './dto/create-aac-category.dto';
 import { CreateExerciseDto } from './dto/create-exercise.dto';
+import { CreateExerciseTypeDto } from './dto/create-exercise-type.dto';
 import { CreateSpecialistDto } from './dto/create-specialist.dto';
 import { UpdateAacCardDto } from './dto/update-aac-card.dto';
 import { UpdateAacCategoryDto } from './dto/update-aac-category.dto';
 import { UpdateExerciseDto } from './dto/update-exercise.dto';
+import { UpdateExerciseTypeDto } from './dto/update-exercise-type.dto';
+import { OptionImageDto } from './dto/option-image.dto';
 import { UpdateSpecialistDto } from './dto/update-specialist.dto';
 
 @Injectable()
@@ -21,7 +25,10 @@ export class AdminService {
   // AAC categories
 
   findAacCategories() {
-    return this.prisma.aacCategory.findMany({ orderBy: { order: 'asc' } });
+    return this.prisma.aacCategory.findMany({
+      orderBy: { order: 'asc' },
+      include: { _count: { select: { cards: true } } },
+    });
   }
 
   async findAacCategory(id: string) {
@@ -113,7 +120,10 @@ export class AdminService {
 
   async createExercise(dto: CreateExerciseDto) {
     await this.findExerciseType(dto.typeId);
-    return this.prisma.exercise.create({ data: dto });
+    const { optionImages, ...rest } = dto;
+    return this.prisma.exercise.create({
+      data: { ...rest, ...this.optionImagesData(optionImages) },
+    });
   }
 
   async updateExercise(id: string, dto: UpdateExerciseDto) {
@@ -121,7 +131,43 @@ export class AdminService {
     if (dto.typeId) {
       await this.findExerciseType(dto.typeId);
     }
-    return this.prisma.exercise.update({ where: { id }, data: dto });
+    const { optionImages, ...rest } = dto;
+    return this.prisma.exercise.update({
+      where: { id },
+      data: { ...rest, ...this.optionImagesData(optionImages) },
+    });
+  }
+
+  /**
+   * Answer pictures go into a JSON column. A list must have exactly one correct
+   * answer, as the quiz in the app expects; null clears the list; undefined
+   * leaves it as it is.
+   */
+  private optionImagesData(optionImages: OptionImageDto[] | null | undefined): {
+    optionImages?: Prisma.InputJsonValue | typeof Prisma.DbNull;
+  } {
+    if (optionImages === undefined) {
+      return {};
+    }
+    if (optionImages === null || optionImages.length === 0) {
+      return { optionImages: Prisma.DbNull };
+    }
+    const correct = optionImages.filter((option) => option.isCorrect).length;
+    if (correct !== 1) {
+      throw new BadRequestException(
+        'optionImages must have exactly one correct answer',
+      );
+    }
+    return {
+      optionImages: optionImages.map((option) => ({
+        imageUrl: option.imageUrl,
+        isCorrect: option.isCorrect,
+        labelRu: option.labelRu,
+        labelKz: option.labelKz,
+        labelJa: option.labelJa,
+        labelEn: option.labelEn,
+      })),
+    };
   }
 
   async removeExercise(id: string) {
@@ -130,6 +176,83 @@ export class AdminService {
       () => this.prisma.exercise.delete({ where: { id } }),
       'Cannot delete an exercise that has completed sessions',
     );
+  }
+
+  // Exercise types
+
+  findExerciseTypes() {
+    return this.prisma.exerciseType.findMany({
+      orderBy: { slug: 'asc' },
+      include: { _count: { select: { exercises: true } } },
+    });
+  }
+
+  async findExerciseTypeById(id: string) {
+    return this.findExerciseType(id);
+  }
+
+  async createExerciseType(dto: CreateExerciseTypeDto) {
+    return this.runUnique(
+      () => this.prisma.exerciseType.create({ data: dto }),
+      'An exercise type with this slug already exists',
+    );
+  }
+
+  async updateExerciseType(id: string, dto: UpdateExerciseTypeDto) {
+    await this.findExerciseType(id);
+    return this.runUnique(
+      () => this.prisma.exerciseType.update({ where: { id }, data: dto }),
+      'An exercise type with this slug already exists',
+    );
+  }
+
+  async removeExerciseType(id: string) {
+    await this.findExerciseType(id);
+    await this.runDelete(
+      () => this.prisma.exerciseType.delete({ where: { id } }),
+      'Cannot delete an exercise type that still has exercises',
+    );
+  }
+
+  // Users (read only)
+
+  /** Accounts with their children and how much each child has practised. */
+  findUsers() {
+    return this.prisma.user.findMany({
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        language: true,
+        createdAt: true,
+        children: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            name: true,
+            age: true,
+            createdAt: true,
+            _count: {
+              select: { exerciseSessions: true, pronunciationSessions: true },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  async getStats(now: Date = new Date()) {
+    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const [users, children, exerciseSessionsLastWeek] = await Promise.all([
+      this.prisma.user.count(),
+      this.prisma.child.count(),
+      this.prisma.exerciseSession.count({
+        where: { completedAt: { gte: weekAgo } },
+      }),
+    ]);
+    return { users, children, exerciseSessionsLastWeek };
   }
 
   // Specialists
@@ -170,6 +293,23 @@ export class AdminService {
       await deleteFn();
     } catch (error) {
       if (this.isForeignKeyViolation(error)) {
+        throw new ConflictException(conflictMessage);
+      }
+      throw error;
+    }
+  }
+
+  private async runUnique<T>(
+    writeFn: () => Promise<T>,
+    conflictMessage: string,
+  ): Promise<T> {
+    try {
+      return await writeFn();
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
         throw new ConflictException(conflictMessage);
       }
       throw error;

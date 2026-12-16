@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { AacService } from './aac/aac.service';
 import { AiService } from './ai/ai.service';
+import { UPLOADS_DISABLED, UploadsService } from './admin/uploads.service';
 import { AppModule } from './app.module';
 import { AI_KEY_MISSING } from './common/api-keys/api-keys';
 import { PronunciationService } from './pronunciation/pronunciation.service';
@@ -43,5 +44,16 @@ describe('AppModule without OpenAI and Anthropic keys', () => {
     await expect(ai.chat('u1', { message: 'hi' })).rejects.toMatchObject({
       response: { code: AI_KEY_MISSING, key: 'ANTHROPIC_API_KEY' },
     });
+
+    // Without Cloudinary keys the admin panel falls back to links.
+    const uploads = moduleRef.get(UploadsService);
+    expect(uploads.status()).toEqual({ enabled: false });
+    await expect(
+      uploads.upload({
+        buffer: Buffer.from(''),
+        mimetype: 'image/png',
+        size: 0,
+      }),
+    ).rejects.toMatchObject({ response: { code: UPLOADS_DISABLED } });
   });
 });
