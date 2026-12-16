@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
 import { Lang, MessageRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { lazyClient } from '../common/api-keys/api-keys';
 import { UsersService } from '../users/users.service';
 import { ChatDto } from './dto/chat.dto';
 
@@ -17,19 +18,24 @@ const SYSTEM_PROMPT: Record<Lang, string> = {
 
 @Injectable()
 export class AiService {
-  private readonly anthropic: Anthropic;
+  private readonly anthropic: () => Anthropic;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
     configService: ConfigService,
   ) {
-    this.anthropic = new Anthropic({
-      apiKey: configService.getOrThrow<string>('ANTHROPIC_API_KEY'),
-    });
+    this.anthropic = lazyClient(
+      configService,
+      'ANTHROPIC_API_KEY',
+      'The AI assistant',
+      (apiKey) => new Anthropic({ apiKey }),
+    );
   }
 
   async chat(userId: string, dto: ChatDto) {
+    // Fails with a clear 503 before any database work when the key is missing.
+    const anthropic = this.anthropic();
     const user = await this.usersService.findById(userId);
     const language = user?.language ?? Lang.RU;
 
@@ -50,7 +56,7 @@ export class AiService {
       { role: 'user' as const, content: dto.message },
     ];
 
-    const response = await this.anthropic.messages.create({
+    const response = await anthropic.messages.create({
       model: 'claude-haiku-4-5-20251001',
       max_tokens: 1024,
       system: SYSTEM_PROMPT[language],

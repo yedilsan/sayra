@@ -63,7 +63,8 @@
     "intro": "Ask me anything about today's lesson, a sound your child is working on, or how to use the app.",
     "placeholder": "Ask Ra...",
     "open": "Open Ra assistant",
-    "send": "Send"
+    "send": "Send",
+    "notConfigured": "The assistant isn't set up on the server yet."
   },
   "childSwitch": {
     "title": "Switch child",
@@ -143,7 +144,8 @@
     "soundExtra": "Extra sound: {{heard}}.",
     "heardAs": "Heard: {{heard}}",
     "legendClear": "green: said clearly",
-    "legendPractice": "orange: let's practise"
+    "legendPractice": "orange: let's practise",
+    "notConfigured": "Pronunciation checks for this language aren't set up on the server yet."
   },
   "therapists": {
     "title": "Speech Therapists",

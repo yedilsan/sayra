@@ -4,6 +4,7 @@ import { Lang } from '@prisma/client';
 import Anthropic from '@anthropic-ai/sdk';
 import OpenAI, { toFile } from 'openai';
 import { ChildrenService } from '../children/children.service';
+import { lazyClient } from '../common/api-keys/api-keys';
 import { PrismaService } from '../prisma/prisma.service';
 import { AnalyzePronunciationDto } from './dto/analyze-pronunciation.dto';
 import { PhoneAnalysis, PhoneServiceClient } from './phone-service.client';
@@ -33,8 +34,8 @@ interface PronunciationFeedback {
 
 @Injectable()
 export class PronunciationService {
-  private readonly openai: OpenAI;
-  private readonly anthropic: Anthropic;
+  private readonly openai: () => OpenAI;
+  private readonly anthropic: () => Anthropic;
   private readonly zipaLanguages: Set<Lang>;
 
   constructor(
@@ -46,12 +47,20 @@ export class PronunciationService {
     this.zipaLanguages = parseZipaLanguages(
       configService.get<string>('PRONUNCIATION_ZIPA_LANGUAGES'),
     );
-    this.openai = new OpenAI({
-      apiKey: configService.getOrThrow<string>('OPENAI_API_KEY'),
-    });
-    this.anthropic = new Anthropic({
-      apiKey: configService.getOrThrow<string>('ANTHROPIC_API_KEY'),
-    });
+    // Only Whisper scoring needs these keys; ZIPA (English) works without them.
+    const feature = 'Pronunciation scoring for this language';
+    this.openai = lazyClient(
+      configService,
+      'OPENAI_API_KEY',
+      feature,
+      (apiKey) => new OpenAI({ apiKey }),
+    );
+    this.anthropic = lazyClient(
+      configService,
+      'ANTHROPIC_API_KEY',
+      feature,
+      (apiKey) => new Anthropic({ apiKey }),
+    );
   }
 
   async analyze(
@@ -108,8 +117,12 @@ export class PronunciationService {
     audio: Express.Multer.File,
     dto: AnalyzePronunciationDto,
   ): Promise<{ transcript: string; feedback: PronunciationFeedback }> {
-    const transcript = await this.transcribe(audio, dto.language);
+    // Check both keys first, so a missing Claude key doesn't cost a Whisper call.
+    const openai = this.openai();
+    const anthropic = this.anthropic();
+    const transcript = await this.transcribe(openai, audio, dto.language);
     const feedback = await this.compare(
+      anthropic,
       dto.targetWord,
       transcript,
       dto.language,
@@ -118,6 +131,7 @@ export class PronunciationService {
   }
 
   private async transcribe(
+    openai: OpenAI,
     audio: Express.Multer.File,
     language: Lang,
   ): Promise<string> {
@@ -127,7 +141,7 @@ export class PronunciationService {
       { type: audio.mimetype },
     );
 
-    const transcription = await this.openai.audio.transcriptions.create({
+    const transcription = await openai.audio.transcriptions.create({
       file,
       model: 'whisper-1',
       language: WHISPER_LANGUAGE[language],
@@ -137,11 +151,12 @@ export class PronunciationService {
   }
 
   private async compare(
+    anthropic: Anthropic,
     targetWord: string,
     transcript: string,
     language: Lang,
   ): Promise<PronunciationFeedback> {
-    const message = await this.anthropic.messages.create({
+    const message = await anthropic.messages.create({
       model: 'claude-haiku-4-5-20251001',
       max_tokens: 512,
       messages: [

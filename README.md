@@ -114,8 +114,10 @@ JWT_REFRESH_SECRET=
 JWT_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=7d
 
-OPENAI_API_KEY=          # TTS + Whisper
-ANTHROPIC_API_KEY=       # AI assistant + pronunciation analysis
+# Optional. Without them the server still starts; only the features that
+# need a missing key answer 503 (code AI_KEY_MISSING), and a warning is logged.
+OPENAI_API_KEY=          # AAC TTS + Whisper scoring (languages not in PRONUNCIATION_ZIPA_LANGUAGES)
+ANTHROPIC_API_KEY=       # AI assistant + Whisper scoring (languages not in PRONUNCIATION_ZIPA_LANGUAGES)
 
 # Phone-level scoring (optional, see below). Comma-separated: EN today.
 PRONUNCIATION_ZIPA_LANGUAGES=

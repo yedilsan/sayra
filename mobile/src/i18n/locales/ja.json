@@ -63,7 +63,8 @@
     "intro": "今日のレッスンや、お子さまが練習している音、アプリの使い方について何でも聞いてください。",
     "placeholder": "Raに質問...",
     "open": "Raアシスタントを開く",
-    "send": "送信"
+    "send": "送信",
+    "notConfigured": "アシスタントはまだサーバーで設定されていません。"
   },
   "childSwitch": {
     "title": "お子さまを切り替え",
@@ -143,7 +144,8 @@
     "soundExtra": "余分な音: {{heard}}",
     "heardAs": "聞こえた音: {{heard}}",
     "legendClear": "緑: はっきり",
-    "legendPractice": "オレンジ: 練習しよう"
+    "legendPractice": "オレンジ: 練習しよう",
+    "notConfigured": "この言語の発音チェックはまだサーバーで設定されていません。"
   },
   "therapists": {
     "title": "言語聴覚士",

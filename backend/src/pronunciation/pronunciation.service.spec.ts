@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { Lang } from '@prisma/client';
 import { ChildrenService } from '../children/children.service';
+import { AI_KEY_MISSING } from '../common/api-keys/api-keys';
 import { PrismaService } from '../prisma/prisma.service';
 import { PhoneAnalysis, PhoneServiceClient } from './phone-service.client';
 import { PronunciationService } from './pronunciation.service';
@@ -38,20 +39,21 @@ const zipaResult: PhoneAnalysis = {
   heardSpeech: true,
 };
 
-function build(zipaLanguages: string | undefined) {
+function build(zipaLanguages: string | undefined, withKeys = true) {
   const env: Record<string, string | undefined> = {
-    OPENAI_API_KEY: 'test',
-    ANTHROPIC_API_KEY: 'test',
+    OPENAI_API_KEY: withKeys ? 'test' : undefined,
+    ANTHROPIC_API_KEY: withKeys ? 'test' : undefined,
     PRONUNCIATION_ZIPA_LANGUAGES: zipaLanguages,
   };
   const config = {
     get: (key: string) => env[key],
     getOrThrow: (key: string) => env[key],
   } as unknown as ConfigService;
+  const createSession = jest.fn(({ data }) =>
+    Promise.resolve({ id: 's1', ...data }),
+  );
   const prisma = {
-    pronunciationSession: {
-      create: jest.fn(({ data }) => Promise.resolve({ id: 's1', ...data })),
-    },
+    pronunciationSession: { create: createSession },
   } as unknown as PrismaService;
   const children = {
     findOwned: jest.fn().mockResolvedValue({}),
@@ -59,7 +61,7 @@ function build(zipaLanguages: string | undefined) {
   const phoneAnalyze = jest.fn().mockResolvedValue(zipaResult);
   const phone = { analyze: phoneAnalyze } as unknown as PhoneServiceClient;
   const service = new PronunciationService(prisma, children, phone, config);
-  return { service, phoneAnalyze, prisma };
+  return { service, phoneAnalyze, prisma, createSession };
 }
 
 const audio = {
@@ -152,5 +154,34 @@ describe('PronunciationService', () => {
       language: Lang.EN,
     } as never);
     expect(phoneAnalyze).not.toHaveBeenCalled();
+  });
+
+  describe('without OpenAI and Anthropic keys', () => {
+    it('still scores English through ZIPA', async () => {
+      const { service, phoneAnalyze } = build('EN', false);
+      const session = await service.analyze('u1', audio, {
+        childId: 'c1',
+        targetWord: 'rabbit',
+        language: Lang.EN,
+      } as never);
+      expect(phoneAnalyze).toHaveBeenCalled();
+      expect(session.transcript).toBe('wæ');
+    });
+
+    it('answers 503 for Whisper languages and saves nothing', async () => {
+      const { service, phoneAnalyze, createSession } = build('EN', false);
+      await expect(
+        service.analyze('u1', audio, {
+          childId: 'c1',
+          targetWord: 'рыба',
+          language: Lang.RU,
+        } as never),
+      ).rejects.toMatchObject({
+        status: 503,
+        response: { code: AI_KEY_MISSING, key: 'OPENAI_API_KEY' },
+      });
+      expect(phoneAnalyze).not.toHaveBeenCalled();
+      expect(createSession).not.toHaveBeenCalled();
+    });
   });
 });
