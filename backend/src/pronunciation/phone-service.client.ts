@@ -38,6 +38,18 @@ export interface PhoneAnalysis {
   tips: string;
   model: string;
   heardSpeech: boolean;
+  /** Set when only one practice sound was scored (see PhoneTarget). */
+  target?: PhoneTarget | null;
+}
+
+/** The practice sound that was scored and where it sits in the word. */
+export interface PhoneTarget {
+  sound: string;
+  ipa: string;
+  indices: number[];
+  position: 'start' | 'middle' | 'end';
+  correct: number;
+  total: number;
 }
 
 /** Error code the app shows as "I couldn't hear you, check the microphone and try again". */
@@ -95,6 +107,7 @@ export class PhoneServiceClient {
     audio: Express.Multer.File,
     targetWord: string,
     language: Lang,
+    targetSound?: string,
   ): Promise<PhoneAnalysis> {
     const form = new FormData();
     form.append(
@@ -106,6 +119,9 @@ export class PhoneServiceClient {
     );
     form.append('word', targetWord);
     form.append('language', SERVICE_LANGUAGE[language]);
+    if (targetSound) {
+      form.append('target', targetSound);
+    }
 
     let response: Response;
     try {

@@ -103,6 +103,14 @@ export interface PronunciationFeedback {
   isCorrect: boolean;
   feedback: string;
   tips: string;
+  /** Set when only one practice sound was scored ("Sounds" practice, ZIPA engine). */
+  target?: {
+    sound: string;
+    ipa: string;
+    position: 'start' | 'middle' | 'end';
+    correct: number;
+    total: number;
+  } | null;
 }
 
 export interface PronunciationSession {

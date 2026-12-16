@@ -36,6 +36,10 @@ class Language(ABC):
     @abstractmethod
     def symbol_is_vowel(self, symbol: str) -> bool: ...
 
+    def sound_phones(self, sound: str) -> list[str] | None:
+        """Phones of a practice sound id ("r", "sh"), or None if the language lacks it."""
+        return None
+
     def two_symbol_forms(self, phone: str) -> set[tuple[str, str]]:
         return set()
 

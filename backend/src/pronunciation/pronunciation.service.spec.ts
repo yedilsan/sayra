@@ -77,7 +77,12 @@ describe('PronunciationService', () => {
       language: Lang.EN,
     } as never);
 
-    expect(phoneAnalyze).toHaveBeenCalledWith(audio, 'rabbit', Lang.EN);
+    expect(phoneAnalyze).toHaveBeenCalledWith(
+      audio,
+      'rabbit',
+      Lang.EN,
+      undefined,
+    );
     expect(session.transcript).toBe('wæ');
     const feedback = JSON.parse(session.aiFeedback as string) as {
       errors: unknown;
@@ -91,6 +96,31 @@ describe('PronunciationService', () => {
       engine: 'zipa',
     });
     expect(feedback.errors).toEqual(zipaResult.errors);
+  });
+
+  it('passes the practice sound on and keeps its result', async () => {
+    const { service, phoneAnalyze } = build('EN');
+    const target = {
+      sound: 'r',
+      ipa: 'ɹ',
+      indices: [0],
+      position: 'start' as const,
+      correct: 0,
+      total: 1,
+    };
+    phoneAnalyze.mockResolvedValueOnce({ ...zipaResult, score: 0, target });
+    const session = await service.analyze('u1', audio, {
+      childId: 'c1',
+      targetWord: 'rabbit',
+      language: Lang.EN,
+      targetSound: 'r',
+    } as never);
+
+    expect(phoneAnalyze).toHaveBeenCalledWith(audio, 'rabbit', Lang.EN, 'r');
+    expect(JSON.parse(session.aiFeedback as string)).toMatchObject({
+      accuracy: 0,
+      target,
+    });
   });
 
   it('keeps Whisper for languages not listed', async () => {

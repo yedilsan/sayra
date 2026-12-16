@@ -7,6 +7,7 @@ import {
   type PronunciationItem,
   type PronunciationTypeId,
 } from '@/content/pronunciation-word-bank';
+import { getSoundPractice } from '@/content/sound-practice';
 import { useAuthStore } from '@/store/auth-store';
 import type { Lang } from '@/types';
 
@@ -22,10 +23,12 @@ export function usesAacWords(type: PronunciationTypeId, lang: Lang): boolean {
  * The words for one practice session. English "words" come from the AAC cards, 5 random
  * ones each time the screen opens; everything else (sounds, picture, other languages)
  * uses the built-in list. If the backend can't give words, the built-in list is used too.
+ * "Sounds" with a chosen sound (`soundId`) gives that sound's syllables and words, in order.
  */
 export function usePronunciationItems(
   type: PronunciationTypeId,
   lang: Lang,
+  soundId?: string,
 ): { items: PronunciationItem[]; isLoading: boolean } {
   const fromAac = usesAacWords(type, lang);
   const accessToken = useAuthStore((state) => state.accessToken);
@@ -41,7 +44,13 @@ export function usePronunciationItems(
     retry: 1,
   });
 
-  const builtIn = useMemo(() => getPronunciationItems(type, lang), [type, lang]);
+  const builtIn = useMemo(() => {
+    const sound = type === 'sounds' ? getSoundPractice(lang, soundId) : undefined;
+    if (sound) {
+      return sound.items.map((item) => ({ ...item, targetSound: sound.id }));
+    }
+    return getPronunciationItems(type, lang);
+  }, [type, lang, soundId]);
 
   if (!fromAac) {
     return { items: builtIn, isLoading: false };

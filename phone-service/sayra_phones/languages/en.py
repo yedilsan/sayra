@@ -83,6 +83,17 @@ SOUND_TARGETS = {
     "f": ["F"], "v": ["V"], "w": ["W"], "y": ["Y"], "zh": ["ZH"],
 }
 
+# Sounds the "Sounds" practice teaches, step by step (syllables, then words).
+PRACTICE_SOUNDS = ("r", "sh", "l", "s", "th")
+# Syllables for that practice: the sound + a, o or u, said "rah", "roh", "roo". They are
+# not words, so CMUdict lacks some ("sho", "tha") or has another sound ("tho" = DH OW).
+SYLLABLE_VOWELS = {"a": "AA1", "o": "OW1", "u": "UW1"}
+SYLLABLES: dict[str, list[str]] = {
+    sound + vowel: [*SOUND_TARGETS[sound], phone]
+    for sound in PRACTICE_SOUNDS
+    for vowel, phone in SYLLABLE_VOWELS.items()
+}
+
 TIPS = {
     "R": "Pull your tongue back and round your lips a little, without touching the roof of your mouth.",
     "L": "Touch the tip of your tongue to the bump just behind your top teeth.",
@@ -141,6 +152,8 @@ class English(Language):
         target = text.strip().lower()
         if target in SOUND_TARGETS:
             return LexiconEntry(phones=list(SOUND_TARGETS[target]), is_sound=True)
+        if target in SYLLABLES:
+            return LexiconEntry(phones=list(SYLLABLES[target]), is_sound=False)
 
         words = re.findall(r"[a-z']+", target)
         if not words:
@@ -153,6 +166,10 @@ class English(Language):
             # First pronunciation is CMUdict's most common one.
             phones.extend(prons[0])
         return LexiconEntry(phones=phones, is_sound=False)
+
+    def sound_phones(self, sound: str) -> list[str] | None:
+        phones = SOUND_TARGETS.get(sound.strip().lower())
+        return list(phones) if phones else None
 
     # --- phones ------------------------------------------------------------------
 

@@ -193,8 +193,24 @@ the AAC cards: single words only (no phrases like "Thank you" or either/or cards
 no pronouns (the list is `EXCLUDED_CARDS` in `backend/src/pronunciation/pronunciation-words.service.ts`).
 For a language that goes to ZIPA, only words the phone service can score are kept
 (`POST /lexicon/known` on the phone service checks them against CMUdict). The app uses it for
-English "Words" practice: 5 new random words each time the screen opens. Sounds, Picture and
-the other languages still use `mobile/src/content/pronunciation-word-bank.ts`.
+English "Words" practice: 5 new random words each time the screen opens. Picture and the other
+languages still use `mobile/src/content/pronunciation-word-bank.ts`.
+
+**Sounds practice (English).** The child picks a sound (r, sh, l, s, th) and goes through three
+steps: syllables ("ra", "ro", "ru"), the sound at the start of a word ("rabbit", "rain"), then in
+the middle and at the end ("carrot", "car"). The lists are in `mobile/src/content/sound-practice.ts`;
+the syllables have their own small lexicon in `phone-service/sayra_phones/languages/en.py`
+(`SYLLABLES`), because CMUdict lacks some of them. The app sends `targetSound=r` with each
+recording, and only that sound is scored: the rest of the word may be said loosely, as when a
+speech therapist checks one sound. `aiFeedback.target` says where the sound is in the word
+(`start`, `middle`, `end`) and how many of its places were right. On the phone service it is the
+optional `target` form field:
+
+```bash
+curl -F "audio=@recording.m4a" -F "word=carrot" -F "target=r" -F "language=en" http://127.0.0.1:8001/analyze
+```
+
+Russian, Kazakh and Japanese "Sounds" still show single sounds, as before.
 
 A silent recording is not scored. When the loudest 20 ms is quieter than about -50 dBFS (dead or
 wrong microphone input), or ZIPA hears no vowel in a word, the phone service answers

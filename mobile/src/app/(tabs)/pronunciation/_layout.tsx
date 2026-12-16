@@ -6,6 +6,7 @@ export default function PronunciationLayout() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="sounds" />
       <Stack.Screen name="session" />
     </Stack>
   );
