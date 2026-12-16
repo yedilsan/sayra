@@ -130,7 +130,20 @@
     "soundDone": "Жарайсың!",
     "soundSummary": "«{{sound}}» дыбысы {{total}} әрекеттің {{correct}}-інде анық шықты.",
     "otherSound": "Басқа дыбыс",
-    "finish": "Дайын"
+    "finish": "Дайын",
+    "wordSoundsLabel": "{{word}} дыбыстар бойынша",
+    "showDetails": "Толығырақ",
+    "hideDetails": "Жасыру",
+    "quoted": "«{{text}}»",
+    "onlyTargetChecked": "Бұл сөзде тек {{sound}} дыбысы тексеріледі.",
+    "targetSoundClear": "{{sound}} дыбысы анық шықты.",
+    "allSoundsClear": "Барлық дыбыс анық шықты.",
+    "soundSwapped": "{{expected}} орнына {{heard}} естілді.",
+    "soundMissing": "{{expected}} дыбысы түсіп қалды.",
+    "soundExtra": "Артық дыбыс: {{heard}}.",
+    "heardAs": "Естілгені: {{heard}}",
+    "legendClear": "жасыл: анық",
+    "legendPractice": "қызғылт сары: жаттығайық"
   },
   "therapists": {
     "title": "Логопедтер",

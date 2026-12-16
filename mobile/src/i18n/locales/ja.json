@@ -130,7 +130,20 @@
     "soundDone": "よくできました！",
     "soundSummary": "「{{sound}}」の音は {{total}} 回中 {{correct}} 回はっきり言えました。",
     "otherSound": "ほかの音",
-    "finish": "終わり"
+    "finish": "終わり",
+    "wordSoundsLabel": "{{word}}（音ごと）",
+    "showDetails": "詳しく見る",
+    "hideDetails": "閉じる",
+    "quoted": "「{{text}}」",
+    "onlyTargetChecked": "この単語では{{sound}}の音だけをチェックします。",
+    "targetSoundClear": "{{sound}}の音ははっきり言えました。",
+    "allSoundsClear": "すべての音がはっきり言えました。",
+    "soundSwapped": "{{expected}}が{{heard}}のように聞こえました。",
+    "soundMissing": "{{expected}}の音が抜けていました。",
+    "soundExtra": "余分な音: {{heard}}",
+    "heardAs": "聞こえた音: {{heard}}",
+    "legendClear": "緑: はっきり",
+    "legendPractice": "オレンジ: 練習しよう"
   },
   "therapists": {
     "title": "言語聴覚士",

@@ -130,7 +130,20 @@
     "soundDone": "Молодец!",
     "soundSummary": "Звук «{{sound}}» получился чётко в {{correct}} из {{total}}.",
     "otherSound": "Другой звук",
-    "finish": "Готово"
+    "finish": "Готово",
+    "wordSoundsLabel": "{{word}} по звукам",
+    "showDetails": "Подробнее",
+    "hideDetails": "Скрыть",
+    "quoted": "«{{text}}»",
+    "onlyTargetChecked": "В этом слове проверяется только звук {{sound}}.",
+    "targetSoundClear": "Звук {{sound}} прозвучал чётко.",
+    "allSoundsClear": "Все звуки прозвучали чётко.",
+    "soundSwapped": "Вместо {{expected}} прозвучало {{heard}}.",
+    "soundMissing": "Звук {{expected}} пропущен.",
+    "soundExtra": "Лишний звук: {{heard}}.",
+    "heardAs": "Услышано: {{heard}}",
+    "legendClear": "зелёный: чётко",
+    "legendPractice": "оранжевый: потренируемся"
   },
   "therapists": {
     "title": "Логопеды",

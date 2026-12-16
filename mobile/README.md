@@ -27,6 +27,9 @@ npx expo start
 The backend must be running (`cd ../backend && npm run start:dev`) and seeded
 (`npx prisma db seed`).
 
+**Tests:** `npm test` checks the pronunciation result logic (`src/utils/sound-breakdown.ts`)
+with Node's built-in test runner. Needs Node 22.6 or newer, no extra packages.
+
 ## Structure
 
 ```
