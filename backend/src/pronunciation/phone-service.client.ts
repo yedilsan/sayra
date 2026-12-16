@@ -72,6 +72,25 @@ export class PhoneServiceClient {
     ).replace(/\/+$/, '');
   }
 
+  /** The words phone-service can score in this language (others fail /analyze). */
+  async knownWords(words: string[], language: Lang): Promise<string[]> {
+    const response = await fetch(`${this.baseUrl}/lexicon/known`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ language: SERVICE_LANGUAGE[language], words }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new Error(
+        `phone-service /lexicon/known answered ${response.status}`,
+      );
+    }
+    const body = (await response.json()) as { known?: unknown };
+    return Array.isArray(body.known)
+      ? body.known.filter((w): w is string => typeof w === 'string')
+      : [];
+  }
+
   async analyze(
     audio: Express.Multer.File,
     targetWord: string,

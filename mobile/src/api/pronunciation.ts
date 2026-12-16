@@ -46,3 +46,19 @@ export async function analyzePronunciation({
   });
   return data;
 }
+
+export interface PronunciationWord {
+  word: string;
+  imageUrl: string;
+}
+
+/** Random practice words picked by the backend from the AAC cards. */
+export async function getPronunciationWords(
+  language: Lang,
+  count = 5,
+): Promise<PronunciationWord[]> {
+  const { data } = await api.get<PronunciationWord[]>('/pronunciation/words', {
+    params: { language, count },
+  });
+  return data;
+}

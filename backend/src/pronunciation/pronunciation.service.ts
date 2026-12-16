@@ -7,6 +7,7 @@ import { ChildrenService } from '../children/children.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AnalyzePronunciationDto } from './dto/analyze-pronunciation.dto';
 import { PhoneAnalysis, PhoneServiceClient } from './phone-service.client';
+import { parseZipaLanguages } from './zipa-languages';
 
 const WHISPER_LANGUAGE: Record<Lang, string> = {
   RU: 'ru',
@@ -27,21 +28,6 @@ interface PronunciationFeedback {
   heard?: string[];
   errors?: PhoneAnalysis['errors'];
   alignment?: PhoneAnalysis['alignment'];
-}
-
-const LANGS = new Set<string>(Object.values(Lang));
-
-/**
- * PRONUNCIATION_ZIPA_LANGUAGES=EN sends English recordings to the local ZIPA phone
- * service instead of Whisper + Claude. Empty (default) keeps the old path everywhere.
- */
-function parseZipaLanguages(value: string | undefined): Set<Lang> {
-  return new Set(
-    (value ?? '')
-      .split(',')
-      .map((code) => code.trim().toUpperCase())
-      .filter((code): code is Lang => LANGS.has(code)),
-  );
 }
 
 @Injectable()

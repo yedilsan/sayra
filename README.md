@@ -188,6 +188,14 @@ still has `accuracy`, `isCorrect`, `feedback` and `tips`, plus new fields `engin
 `heard`, `errors` and `alignment`; `transcript` holds the heard sounds in IPA. If the phone
 service is not running, the endpoint answers `503` instead of falling back to paid APIs.
 
+**Practice words.** `GET /pronunciation/words?language=EN&count=5` gives random words taken from
+the AAC cards: single words only (no phrases like "Thank you" or either/or cards like "Can/May"),
+no pronouns (the list is `EXCLUDED_CARDS` in `backend/src/pronunciation/pronunciation-words.service.ts`).
+For a language that goes to ZIPA, only words the phone service can score are kept
+(`POST /lexicon/known` on the phone service checks them against CMUdict). The app uses it for
+English "Words" practice: 5 new random words each time the screen opens. Sounds, Picture and
+the other languages still use `mobile/src/content/pronunciation-word-bank.ts`.
+
 A silent recording is not scored. When the loudest 20 ms is quieter than about -50 dBFS (dead or
 wrong microphone input), or ZIPA hears no vowel in a word, the phone service answers
 `422 {"code": "no_speech"}`, the backend answers `422 {"code": "NO_SPEECH"}` and saves nothing,
@@ -258,7 +266,7 @@ University, BSD-style licence); speechocean762 by Zhang et al. (CC BY 4.0).
 | Children | `GET/POST /children`, `GET/PATCH/DELETE /children/:id` |
 | AAC | `GET /aac/categories`, `/aac/categories/:id/cards`, `/aac/core-cards`, `POST /aac/tts` |
 | Exercises | `GET /exercises/types`, `/exercises`, `/exercises/:id`, `POST /exercises/:id/complete` |
-| Pronunciation | `POST /pronunciation/analyze` |
+| Pronunciation | `GET /pronunciation/words?language=EN&count=5`, `POST /pronunciation/analyze` |
 | AI | `POST /ai/chat` |
 | Specialists | `GET /specialists`, `/specialists/:id` |
 | Progress | `GET /progress/:childId`, `/progress/:childId/sessions` |

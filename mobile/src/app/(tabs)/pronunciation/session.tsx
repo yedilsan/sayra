@@ -19,10 +19,8 @@ import { Mascot } from '@/components/Mascot';
 import { RecordButton, type RecordPhase } from '@/components/RecordButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Stars } from '@/components/Stars';
-import {
-  getPronunciationItems,
-  type PronunciationTypeId,
-} from '@/content/pronunciation-word-bank';
+import { type PronunciationTypeId } from '@/content/pronunciation-word-bank';
+import { usePronunciationItems } from '@/hooks/usePronunciationItems';
 import { useAuthStore } from '@/store/auth-store';
 import { useChildStore } from '@/store/child-store';
 import { colors, kidColors, radii, spacing, type } from '@/theme';
@@ -49,8 +47,8 @@ export default function PronunciationSessionScreen() {
   }, []);
 
   const typeId: PronunciationTypeId = type ?? 'sounds';
-  const items = getPronunciationItems(typeId, lang);
-  const item = items[index % items.length];
+  const { items, isLoading: itemsLoading } = usePronunciationItems(typeId, lang);
+  const item = items.length > 0 ? items[index % items.length] : undefined;
   const isPictureType = typeId === 'picture';
 
   const typeLabels: Record<PronunciationTypeId, string> = {
@@ -78,8 +76,8 @@ export default function PronunciationSessionScreen() {
     try {
       await recorder.stop();
       const uri = recorder.uri;
-      if (!uri || !activeChildId) {
-        throw new Error('Missing recording or active child');
+      if (!uri || !activeChildId || !item) {
+        throw new Error('Missing recording, active child or word');
       }
 
       const session = await analyzePronunciation({
@@ -116,6 +114,9 @@ export default function PronunciationSessionScreen() {
   }
 
   function handleRecordPress() {
+    if (!item) {
+      return;
+    }
     if (phase === 'idle') {
       void startRecording();
     } else if (phase === 'recording') {
@@ -130,7 +131,7 @@ export default function PronunciationSessionScreen() {
   }
 
   function handleNext() {
-    setIndex((prev) => (prev + 1) % items.length);
+    setIndex((prev) => (prev + 1) % Math.max(items.length, 1));
     setFeedback(null);
     setError(null);
     setPhase('idle');
@@ -158,14 +159,14 @@ export default function PronunciationSessionScreen() {
         </Text>
         {isPictureType ? (
           <View style={styles.pictureBox}>
-            {item.imageUrl ? (
+            {item?.imageUrl ? (
               <Image source={{ uri: item.imageUrl }} style={styles.promptImage} contentFit="contain" />
             ) : null}
           </View>
         ) : (
           <View style={styles.wordBox}>
             <Text style={styles.promptWord} adjustsFontSizeToFit numberOfLines={1}>
-              {item.word}
+              {item?.word ?? (itemsLoading ? t('common.loading') : '')}
             </Text>
           </View>
         )}

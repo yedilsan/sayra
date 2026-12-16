@@ -123,3 +123,18 @@ def test_nothing_word_like_heard_is_no_speech(client):
 
 def test_health(client):
     assert client.get("/health").json()["status"] == "ok"
+
+
+def test_lexicon_known_splits_words_the_service_can_score(client):
+    r = client.post("/lexicon/known", json={"language": "EN", "words": ["Rabbit", "qwzx", "r"]})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["language"] == "en"
+    assert body["known"] == ["Rabbit"]
+    # A bare sound is not a word to practise; unknown words would fail /analyze.
+    assert body["unknown"] == ["qwzx", "r"]
+
+
+def test_lexicon_known_rejects_unsupported_language(client):
+    r = client.post("/lexicon/known", json={"language": "ru", "words": ["мама"]})
+    assert r.status_code == 422
