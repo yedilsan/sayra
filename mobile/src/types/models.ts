@@ -103,14 +103,33 @@ export interface PronunciationFeedback {
   isCorrect: boolean;
   feedback: string;
   tips: string;
+  /** "zipa" scores sound by sound (English); "whisper" only compares the transcript. */
+  engine?: 'whisper' | 'zipa';
+  /** ZIPA: the word's sounds, e.g. [{ phone: "R", ipa: "ɹ" }, { phone: "AE1", ipa: "æ" }]. */
+  expected?: { phone: string; ipa: string }[];
+  /** ZIPA: what was heard, sound by sound, in IPA. */
+  heard?: string[];
+  /** ZIPA: each expected sound matched with what was heard in its place. */
+  alignment?: PronunciationAlignment[];
   /** Set when only one practice sound was scored ("Sounds" practice, ZIPA engine). */
   target?: {
     sound: string;
     ipa: string;
+    /** Where the sound is in `expected`. */
+    indices?: number[];
     position: 'start' | 'middle' | 'end';
     correct: number;
     total: number;
   } | null;
+}
+
+export interface PronunciationAlignment {
+  status: 'correct' | 'substituted' | 'deleted' | 'inserted';
+  expected: string | null;
+  expectedIpa: string | null;
+  heard: string | null;
+  /** Position in `expected`; null for an extra sound that matches nothing. */
+  index: number | null;
 }
 
 export interface PronunciationSession {

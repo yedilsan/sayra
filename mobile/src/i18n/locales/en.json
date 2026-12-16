@@ -130,7 +130,20 @@
     "soundDone": "You did it!",
     "soundSummary": "The \"{{sound}}\" sound was clear in {{correct}} of {{total}}.",
     "otherSound": "Another sound",
-    "finish": "Finish"
+    "finish": "Finish",
+    "wordSoundsLabel": "{{word}}, sound by sound",
+    "showDetails": "Show details",
+    "hideDetails": "Hide",
+    "quoted": "“{{text}}”",
+    "onlyTargetChecked": "Only the {{sound}} sound is checked in this word.",
+    "targetSoundClear": "The {{sound}} sound was clear.",
+    "allSoundsClear": "Every sound was clear.",
+    "soundSwapped": "{{expected}} sounded like {{heard}}.",
+    "soundMissing": "{{expected}} was missing.",
+    "soundExtra": "Extra sound: {{heard}}.",
+    "heardAs": "Heard: {{heard}}",
+    "legendClear": "green: said clearly",
+    "legendPractice": "orange: let's practise"
   },
   "therapists": {
     "title": "Speech Therapists",

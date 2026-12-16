@@ -7,18 +7,18 @@ import {
   setAudioModeAsync,
   useAudioRecorder,
 } from 'expo-audio';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { analyzePronunciation } from '@/api/pronunciation';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { Icon } from '@/components/Icon';
 import { Mascot } from '@/components/Mascot';
 import { ProgressSegments } from '@/components/ProgressSegments';
 import { RecordButton, type RecordPhase } from '@/components/RecordButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { ParentDetails, WordSounds } from '@/components/SoundResult';
 import { Stars } from '@/components/Stars';
 import { type PronunciationTypeId } from '@/content/pronunciation-word-bank';
 import { type SoundStep } from '@/content/sound-practice';
@@ -27,6 +27,7 @@ import { useAuthStore } from '@/store/auth-store';
 import { useChildStore } from '@/store/child-store';
 import { colors, kidColors, radii, spacing, type } from '@/theme';
 import type { PronunciationFeedback } from '@/types';
+import { buildSoundBreakdown } from '@/utils/sound-breakdown';
 
 export default function PronunciationSessionScreen() {
   const { t } = useTranslation();
@@ -40,6 +41,8 @@ export default function PronunciationSessionScreen() {
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<RecordPhase>('idle');
   const [feedback, setFeedback] = useState<PronunciationFeedback | null>(null);
+  // What speech-to-text heard (RU/KZ/JA); ZIPA results carry their own sounds.
+  const [transcript, setTranscript] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Step-by-step "Sounds": whether each item's target sound was said right (by index).
   const [results, setResults] = useState<Record<number, boolean>>({});
@@ -113,6 +116,7 @@ export default function PronunciationSessionScreen() {
         ? (JSON.parse(session.aiFeedback) as PronunciationFeedback)
         : null;
       setFeedback(parsed);
+      setTranscript(session.transcript);
       setResults((prev) => ({ ...prev, [index]: parsed?.isCorrect ?? false }));
       setPhase('result');
     } catch (err) {
@@ -143,12 +147,14 @@ export default function PronunciationSessionScreen() {
 
   function handleRetry() {
     setFeedback(null);
+    setTranscript(null);
     setError(null);
     setPhase('idle');
   }
 
   function handleNext() {
     setFeedback(null);
+    setTranscript(null);
     setError(null);
     setPhase('idle');
     if (isSoundSteps && isLastItem) {
@@ -163,6 +169,7 @@ export default function PronunciationSessionScreen() {
     setResults({});
     setFinished(false);
     setFeedback(null);
+    setTranscript(null);
     setError(null);
     setPhase('idle');
   }
@@ -178,6 +185,11 @@ export default function PronunciationSessionScreen() {
 
   const accuracy = typeof feedback?.accuracy === 'number' ? Math.round(feedback.accuracy) : null;
   const stars = accuracyToStars(accuracy, feedback?.isCorrect ?? false);
+  const breakdown = useMemo(
+    () => (item && feedback ? buildSoundBreakdown(item.word, feedback) : null),
+    [item, feedback],
+  );
+  const showSounds = phase === 'result' && feedback !== null && item !== undefined;
 
   const headerLabel =
     isSoundSteps && item?.targetSound
@@ -238,7 +250,11 @@ export default function PronunciationSessionScreen() {
               <Image source={{ uri: item.imageUrl }} style={styles.promptImage} contentFit="contain" />
             ) : null}
           </View>
-        ) : (
+        ) : null}
+        {showSounds ? (
+          // After a try the word turns into its sounds: green clear, orange to practise.
+          <WordSounds word={item.word} breakdown={breakdown} isCorrect={feedback.isCorrect} />
+        ) : isPictureType ? null : (
           <View style={styles.wordBox}>
             <Text style={styles.promptWord} adjustsFontSizeToFit numberOfLines={1}>
               {item?.word ?? (itemsLoading ? t('common.loading') : '')}
@@ -257,25 +273,10 @@ export default function PronunciationSessionScreen() {
               </Text>
               <Stars earned={stars} total={3} />
             </View>
-            {accuracy !== null ? (
-              <View
-                style={styles.scoreCircle}
-                accessibilityLabel={t('pronunciation.accuracy', { accuracy })}
-              >
-                <Text style={styles.scoreText}>{accuracy}%</Text>
-              </View>
-            ) : null}
           </View>
 
-          {feedback?.feedback || feedback?.tips ? (
-            <View style={styles.parentBox}>
-              <View style={styles.parentLabelRow}>
-                <Icon name="stethoscope" size={18} color={colors.primary} />
-                <Text style={styles.parentLabel}>{t('pronunciation.forParent')}</Text>
-              </View>
-              {feedback?.feedback ? <Text style={styles.parentText}>{feedback.feedback}</Text> : null}
-              {feedback?.tips ? <Text style={styles.parentTips}>{feedback.tips}</Text> : null}
-            </View>
+          {feedback ? (
+            <ParentDetails feedback={feedback} breakdown={breakdown} transcript={transcript} />
           ) : null}
 
           <View style={styles.resultButtons}>
@@ -407,43 +408,6 @@ const styles = StyleSheet.create({
   resultHeadline: {
     ...type.h2,
     color: colors.ink,
-  },
-  scoreCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scoreText: {
-    ...type.h3,
-    color: colors.primaryDark,
-  },
-  parentBox: {
-    backgroundColor: colors.surface,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: colors.line,
-    padding: 16,
-    gap: 6,
-  },
-  parentLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  parentLabel: {
-    ...type.caption,
-    color: colors.primary,
-  },
-  parentText: {
-    ...type.body,
-    color: colors.ink,
-  },
-  parentTips: {
-    ...type.body,
-    color: colors.inkMuted,
   },
   resultButtons: {
     flexDirection: 'row',
