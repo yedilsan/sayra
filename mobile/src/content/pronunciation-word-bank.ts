@@ -1,3 +1,4 @@
+import type { SoundStep } from '@/content/sound-practice';
 import type { Lang } from '@/types';
 
 export type PronunciationTypeId = 'sounds' | 'words' | 'picture';
@@ -7,6 +8,9 @@ export interface PronunciationItem {
   word: string;
   /** Only used by the `picture` type — the image the child names. */
   imageUrl?: string;
+  /** Step-by-step "Sounds" practice: the sound being scored and which step this item is. */
+  targetSound?: string;
+  step?: SoundStep;
 }
 
 /**

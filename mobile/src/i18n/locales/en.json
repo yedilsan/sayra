@@ -119,7 +119,18 @@
     "analyzeFailed": "Couldn't check that recording. Please try again.",
     "noSpeech": "I couldn't hear anything. Check the microphone and say the word again a bit louder.",
     "again": "Again",
-    "forParent": "For the parent"
+    "forParent": "For the parent",
+    "typeSoundsStepsDesc": "One sound at a time: syllables, then words.",
+    "chooseSound": "Choose a sound",
+    "chooseSoundHint": "First syllables, then the sound at the start, in the middle and at the end of words. Only this sound is checked.",
+    "stepSyllables": "Syllables",
+    "stepStart": "At the start of a word",
+    "stepMiddle": "In the middle of a word",
+    "stepEnd": "At the end of a word",
+    "soundDone": "You did it!",
+    "soundSummary": "The \"{{sound}}\" sound was clear in {{correct}} of {{total}}.",
+    "otherSound": "Another sound",
+    "finish": "Finish"
   },
   "therapists": {
     "title": "Speech Therapists",

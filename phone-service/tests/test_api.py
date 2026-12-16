@@ -138,3 +138,25 @@ def test_lexicon_known_splits_words_the_service_can_score(client):
 def test_lexicon_known_rejects_unsupported_language(client):
     r = client.post("/lexicon/known", json={"language": "ru", "words": ["мама"]})
     assert r.status_code == 422
+
+
+def test_analyze_with_target_scores_only_that_sound(client):
+    res = client.post(
+        "/analyze",
+        data={"word": "rabbit", "language": "EN", "target": "r"},
+        files={"audio": ("recording.m4a", tone_wav(), "audio/m4a")},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["score"] == 0.0
+    assert body["target"]["position"] == "start"
+    assert body["errors"] == [{"index": 0, "expected": "ɹ", "heard": "w", "type": "substituted"}]
+
+
+def test_analyze_target_not_in_word_is_422(client):
+    res = client.post(
+        "/analyze",
+        data={"word": "rabbit", "language": "EN", "target": "sh"},
+        files={"audio": ("recording.m4a", tone_wav(), "audio/m4a")},
+    )
+    assert res.status_code == 422

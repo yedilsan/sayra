@@ -127,6 +127,8 @@ async def analyze_endpoint(
     audio: UploadFile = File(...),
     word: str = Form(...),
     language: str = Form("en"),
+    # Optional practice sound ("r", "sh"): score only that sound in the word.
+    target: str | None = Form(None),
 ) -> dict:
     lang = get_language(language)
     try:
@@ -143,14 +145,15 @@ async def analyze_endpoint(
         raise HTTPException(400, f"audio longer than {MAX_AUDIO_SECONDS} s")
 
     try:
-        result = analyze(lang, recognizer, samples, word, ERROR_THRESHOLD)
+        result = analyze(lang, recognizer, samples, word, ERROR_THRESHOLD, target or None)
     except UnknownWordError as exc:
         raise HTTPException(422, str(exc)) from exc
     out = result.to_dict()
     quiet = too_quiet(samples)
     logger.info(
-        "%r: heard /%s/, score %s, loudest %.4f%s",
+        "%r%s: heard /%s/, score %s, loudest %.4f%s",
         word,
+        f" (sound {target})" if target else "",
         " ".join(out["heard"]),
         out["score"],
         loudest_rms(samples),

@@ -119,7 +119,18 @@
     "analyzeFailed": "録音を確認できませんでした。もう一度お試しください。",
     "noSpeech": "声が聞こえませんでした。マイクを確認して、もう少し大きな声でもう一度言ってください。",
     "again": "もう一度",
-    "forParent": "保護者の方へ"
+    "forParent": "保護者の方へ",
+    "typeSoundsStepsDesc": "ひとつの音を、音節から単語へ。",
+    "chooseSound": "音を選んでください",
+    "chooseSoundHint": "まず音節、次に単語の最初・真ん中・最後の音。この音だけをチェックします。",
+    "stepSyllables": "音節",
+    "stepStart": "単語の最初",
+    "stepMiddle": "単語の真ん中",
+    "stepEnd": "単語の最後",
+    "soundDone": "よくできました！",
+    "soundSummary": "「{{sound}}」の音は {{total}} 回中 {{correct}} 回はっきり言えました。",
+    "otherSound": "ほかの音",
+    "finish": "終わり"
   },
   "therapists": {
     "title": "言語聴覚士",

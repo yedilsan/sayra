@@ -1,6 +1,13 @@
 import { Lang } from '@prisma/client';
-import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsString, MaxLength, MinLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsEnum,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class AnalyzePronunciationDto {
   @ApiProperty({ description: 'The child attempting the pronunciation' })
@@ -16,6 +23,17 @@ export class AnalyzePronunciationDto {
   @ApiProperty({ description: 'Target language of the word', enum: Lang, example: Lang.EN })
   @IsEnum(Lang)
   language: Lang;
+
+  @ApiPropertyOptional({
+    description:
+      'Practice sound to score on its own ("Sounds" practice), e.g. "r" or "sh". ' +
+      'Only that sound in the word counts; used by the ZIPA engine.',
+    example: 'r',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-z]{1,3}$/)
+  targetSound?: string;
 
   @ApiProperty({
     type: 'string',

@@ -39,6 +39,9 @@ class Analysis:
     errors: list[dict] = field(default_factory=list)
     # False when ZIPA heard nothing that could be the word (no sound, or no vowel in a word).
     heard_speech: bool = True
+    # Set when only one sound of the word is scored ("Sounds" practice): which sound,
+    # where it is in the word and how many of its places were said right.
+    target: dict | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -56,6 +59,7 @@ class Analysis:
             "tips": self.tips,
             "model": self.model,
             "heardSpeech": self.heard_speech,
+            "target": self.target,
         }
 
 
@@ -99,17 +103,59 @@ def _feedback(lang: Language, word: str, alignment: list[AlignedPhone], heard_an
     return text, lang.tip(first.expected or "")
 
 
+def target_indices(lang: Language, phones: list[str], sound: str) -> list[int]:
+    """Where the practice sound (``"r"``) is in the word's phones; errors if nowhere."""
+    sound_phones = lang.sound_phones(sound)
+    if not sound_phones:
+        raise UnknownWordError(f'unknown target sound "{sound}" in {lang.code}')
+    wanted = {lang.strip(p) for p in sound_phones}
+    indices = [i for i, p in enumerate(phones) if lang.strip(p) in wanted]
+    if not indices:
+        raise UnknownWordError(f'the word has no "{sound}" sound')
+    return indices
+
+
+def _target_feedback(
+    lang: Language, word: str, mistakes: list[AlignedPhone], phone: str, heard_any: bool
+) -> tuple[str, str]:
+    ipa = f"/{lang.phone_ipa(phone)}/"
+    if not heard_any:
+        return _feedback(lang, word, [], heard_any)
+    if not mistakes:
+        return f'Great job! The {ipa} sound in "{word}" was clear.', ""
+    first = mistakes[0]
+    if first.status == "substituted":
+        text = f'Nice try! In "{word}" the {ipa} sound came out like /{first.heard}/.'
+    else:
+        text = f'Nice try! In "{word}" the {ipa} sound was missing.'
+    return text, lang.tip(phone)
+
+
+def position_of(indices: list[int], length: int) -> str:
+    """start, middle or end of the word, for the first place of the sound."""
+    first = indices[0]
+    if first == 0:
+        return "start"
+    return "end" if first == length - 1 else "middle"
+
+
 def analyze(
     lang: Language,
     recognizer: Recognizer,
     samples: np.ndarray,
     word: str,
     error_threshold: float = 1.0,
+    target: str | None = None,
 ) -> Analysis:
-    """``error_threshold`` < 1 drops mistakes ZIPA was unsure about (see confidence.py)."""
+    """``error_threshold`` < 1 drops mistakes ZIPA was unsure about (see confidence.py).
+
+    With ``target`` (a sound id such as ``"r"``) only that sound is scored: the rest of
+    the word may be said loosely, as when a speech therapist checks one sound.
+    """
     entry = lang.lookup(word)
     if entry is None:
         raise UnknownWordError(f'no pronunciation for "{word}" in the {lang.code} lexicon')
+    wanted = target_indices(lang, entry.phones, target) if target else None
     decode = getattr(recognizer, "decode", None)
     if decode is not None:
         decoded = decode(samples)
@@ -121,13 +167,32 @@ def analyze(
         segments = merge_tokens(recognizer.recognize(samples))
         alignment = align(lang, entry.phones, segments)
     spoke = heard_speech(lang, segments, entry.is_sound)
-    score = score_alignment(alignment, len(entry.phones), entry.is_sound) if spoke else 0.0
+    mistakes = [
+        a
+        for a in alignment
+        if a.status in ("substituted", "deleted") and (wanted is None or a.index in wanted)
+    ]
     errors = [
         {"index": a.index, "expected": a.expected_ipa, "heard": a.heard, "type": a.status}
-        for a in alignment
-        if a.status in ("substituted", "deleted")
+        for a in mistakes
     ]
-    feedback, tips = _feedback(lang, word, alignment, spoke)
+    target_info = None
+    if wanted is None:
+        score = score_alignment(alignment, len(entry.phones), entry.is_sound) if spoke else 0.0
+        feedback, tips = _feedback(lang, word, alignment, spoke)
+    else:
+        correct = len(wanted) - len(mistakes) if spoke else 0
+        score = round(100.0 * correct / len(wanted), 1)
+        phone = entry.phones[wanted[0]]
+        feedback, tips = _target_feedback(lang, word, mistakes, phone, spoke)
+        target_info = {
+            "sound": target.strip().lower(),
+            "ipa": lang.phone_ipa(phone),
+            "indices": wanted,
+            "position": position_of(wanted, len(entry.phones)),
+            "correct": correct,
+            "total": len(wanted),
+        }
     return Analysis(
         word=word,
         language=lang.code,
@@ -142,4 +207,5 @@ def analyze(
         model=recognizer.name,
         errors=errors,
         heard_speech=spoke,
+        target=target_info,
     )

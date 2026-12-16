@@ -47,6 +47,29 @@ describe('PhoneServiceClient', () => {
   });
 });
 
+describe('PhoneServiceClient.analyze form', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  async function sentForm(targetSound?: string): Promise<FormData> {
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }));
+    await client().analyze(audio, 'carrot', Lang.EN, targetSound);
+    return (fetchMock.mock.calls[0][1] as RequestInit).body as FormData;
+  }
+
+  it('sends the practice sound as "target"', async () => {
+    const form = await sentForm('r');
+    expect(form.get('word')).toBe('carrot');
+    expect(form.get('target')).toBe('r');
+  });
+
+  it('sends no target for whole-word practice', async () => {
+    const form = await sentForm();
+    expect(form.has('target')).toBe(false);
+  });
+});
+
 describe('PhoneServiceClient.knownWords', () => {
   afterEach(() => jest.restoreAllMocks());
 

@@ -28,6 +28,7 @@ interface PronunciationFeedback {
   heard?: string[];
   errors?: PhoneAnalysis['errors'];
   alignment?: PhoneAnalysis['alignment'];
+  target?: PhoneAnalysis['target'];
 }
 
 @Injectable()
@@ -82,6 +83,7 @@ export class PronunciationService {
       audio,
       dto.targetWord,
       dto.language,
+      dto.targetSound,
     );
     return {
       // What was heard, sound by sound, in IPA, e.g. "wæbət" for "rabbit".
@@ -97,6 +99,7 @@ export class PronunciationService {
         heard: result.heard,
         errors: result.errors,
         alignment: result.alignment,
+        target: result.target ?? null,
       },
     };
   }

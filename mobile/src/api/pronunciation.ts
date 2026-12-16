@@ -10,6 +10,8 @@ export interface AnalyzePronunciationPayload {
   audioUri: string;
   audioName: string;
   audioMimeType: string;
+  /** "Sounds" practice: score only this sound in the word (e.g. "r"). */
+  targetSound?: string;
 }
 
 export async function analyzePronunciation({
@@ -19,11 +21,15 @@ export async function analyzePronunciation({
   audioUri,
   audioName,
   audioMimeType,
+  targetSound,
 }: AnalyzePronunciationPayload): Promise<PronunciationSession> {
   const form = new FormData();
   form.append('childId', childId);
   form.append('targetWord', targetWord);
   form.append('language', language);
+  if (targetSound) {
+    form.append('targetSound', targetSound);
+  }
   if (Platform.OS === 'web') {
     // In a browser the recorder gives a blob: URL (usually webm), and FormData needs the
     // real Blob; the browser also sets the multipart boundary itself.

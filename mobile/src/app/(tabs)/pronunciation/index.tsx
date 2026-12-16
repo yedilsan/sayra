@@ -7,6 +7,8 @@ import type { IconName } from '@/components/Icon';
 import { Mascot } from '@/components/Mascot';
 import { SpeechBubble } from '@/components/SpeechBubble';
 import { PRONUNCIATION_TYPE_IDS, type PronunciationTypeId } from '@/content/pronunciation-word-bank';
+import { usesSoundSteps } from '@/content/sound-practice';
+import { useAuthStore } from '@/store/auth-store';
 import { colors, spacing, type, type KidColorName } from '@/theme';
 
 const TYPE_VISUALS: Record<PronunciationTypeId, { icon: IconName; color: KidColorName }> = {
@@ -17,9 +19,23 @@ const TYPE_VISUALS: Record<PronunciationTypeId, { icon: IconName; color: KidColo
 
 export default function PronunciationTypesScreen() {
   const { t } = useTranslation();
+  const lang = useAuthStore((state) => state.user?.language ?? 'EN');
+  const soundSteps = usesSoundSteps(lang);
+
+  function open(typeId: PronunciationTypeId) {
+    // English "Sounds" first asks which sound, then goes through syllables and words.
+    if (typeId === 'sounds' && soundSteps) {
+      router.push('/pronunciation/sounds');
+      return;
+    }
+    router.push(`/pronunciation/session?type=${typeId}`);
+  }
 
   const labels: Record<PronunciationTypeId, { label: string; description: string }> = {
-    sounds: { label: t('pronunciation.typeSounds'), description: t('pronunciation.typeSoundsDesc') },
+    sounds: {
+      label: t('pronunciation.typeSounds'),
+      description: t(soundSteps ? 'pronunciation.typeSoundsStepsDesc' : 'pronunciation.typeSoundsDesc'),
+    },
     words: { label: t('pronunciation.typeWords'), description: t('pronunciation.typeWordsDesc') },
     picture: { label: t('pronunciation.typePicture'), description: t('pronunciation.typePictureDesc') },
   };
@@ -45,7 +61,7 @@ export default function PronunciationTypesScreen() {
             icon={TYPE_VISUALS[typeId].icon}
             color={TYPE_VISUALS[typeId].color}
             style={styles.tile}
-            onPress={() => router.push(`/pronunciation/session?type=${typeId}`)}
+            onPress={() => open(typeId)}
           />
         ))}
       </View>
