@@ -1,10 +1,16 @@
 import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { warnAboutMissingApiKeys } from './common/api-keys/api-keys';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  // OpenAI and Anthropic keys are optional: the server starts without them,
+  // and only the features that need a missing key answer 503.
+  warnAboutMissingApiKeys(app.get(ConfigService));
 
   // The Expo app running on web issues cross-origin requests (and CORS preflights).
   // Native builds don't need this, but without it the web target can't reach the API.

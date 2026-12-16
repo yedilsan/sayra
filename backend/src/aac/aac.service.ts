@@ -3,19 +3,23 @@ import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
+import { lazyClient } from '../common/api-keys/api-keys';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class AacService {
-  private readonly openai: OpenAI;
+  private readonly openai: () => OpenAI;
 
   constructor(
     private readonly prisma: PrismaService,
     configService: ConfigService,
   ) {
-    this.openai = new OpenAI({
-      apiKey: configService.getOrThrow<string>('OPENAI_API_KEY'),
-    });
+    this.openai = lazyClient(
+      configService,
+      'OPENAI_API_KEY',
+      'Text to speech',
+      (apiKey) => new OpenAI({ apiKey }),
+    );
   }
 
   findCategories() {
@@ -44,7 +48,7 @@ export class AacService {
   }
 
   async synthesizeSpeech(text: string, voice: string): Promise<Readable> {
-    const response = await this.openai.audio.speech.create({
+    const response = await this.openai().audio.speech.create({
       model: 'tts-1',
       voice,
       input: text,

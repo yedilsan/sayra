@@ -127,8 +127,15 @@ export default function PronunciationSessionScreen() {
       const code = isAxiosError<{ code?: string }>(err)
         ? err.response?.data?.code
         : undefined;
+      // AI_KEY_MISSING: the server has no API key for this language's scoring.
       setError(
-        t(code === 'NO_SPEECH' ? 'pronunciation.noSpeech' : 'pronunciation.analyzeFailed'),
+        t(
+          code === 'NO_SPEECH'
+            ? 'pronunciation.noSpeech'
+            : code === 'AI_KEY_MISSING'
+              ? 'pronunciation.notConfigured'
+              : 'pronunciation.analyzeFailed',
+        ),
       );
       setPhase('idle');
     }

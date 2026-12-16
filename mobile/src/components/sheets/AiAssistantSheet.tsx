@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import {
   BottomSheetBackdrop,
   type BottomSheetBackdropProps,
@@ -51,10 +52,18 @@ export const AiAssistantSheet = forwardRef<BottomSheetModal>((_props, ref) => {
     try {
       const reply = await sendChatMessage(text);
       setMessages((prev) => [...prev, { id: nextMessageId(), role: 'ASSISTANT', content: reply }]);
-    } catch {
+    } catch (err) {
+      // AI_KEY_MISSING: the server has no Anthropic key, so the assistant is off.
+      const code = isAxiosError<{ code?: string }>(err)
+        ? err.response?.data?.code
+        : undefined;
       setMessages((prev) => [
         ...prev,
-        { id: nextMessageId(), role: 'ASSISTANT', content: t('common.somethingWentWrong') },
+        {
+          id: nextMessageId(),
+          role: 'ASSISTANT',
+          content: t(code === 'AI_KEY_MISSING' ? 'ai.notConfigured' : 'common.somethingWentWrong'),
+        },
       ]);
     } finally {
       setIsSending(false);
