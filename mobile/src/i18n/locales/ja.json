@@ -172,6 +172,16 @@
     "editName": "お名前",
     "saveName": "保存",
     "addChildShort": "追加",
-    "thisWeek": "今週"
+    "thisWeek": "今週",
+    "soundsTitle": "今週の音",
+    "soundsHint": "この7日間で、それぞれの音が正しく言えた回数",
+    "soundsEmpty": "r、sh、l、s、th の記録はまだありません。「音」と「ことば」の練習のあとに表示されます。",
+    "soundExample": "「{{word}}」の音",
+    "soundCorrect": "{{attempts}}回中{{correct}}回正解",
+    "soundNoneThisWeek": "今週は練習なし（その前は{{percent}}%）",
+    "soundUp": "先週より+{{change}}%",
+    "soundDown": "先週より−{{change}}%",
+    "soundSame": "先週と同じ",
+    "soundLastWeek": "先週は{{percent}}%"
   }
 }

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ChildrenService } from '../children/children.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { computeSoundProgress, soundProgressSince } from './sound-progress';
 
 const SESSIONS_LIMIT = 50;
 
@@ -11,20 +12,25 @@ export class ProgressService {
     private readonly childrenService: ChildrenService,
   ) {}
 
-  async getSummary(userId: string, childId: string) {
+  async getSummary(userId: string, childId: string, now = new Date()) {
     await this.childrenService.findOwned(childId, userId);
 
-    const [exerciseStats, pronunciationSessions] = await Promise.all([
-      this.prisma.exerciseSession.aggregate({
-        where: { childId },
-        _count: { _all: true },
-        _sum: { durationSeconds: true },
-      }),
-      this.prisma.pronunciationSession.findMany({
-        where: { childId },
-        select: { aiFeedback: true },
-      }),
-    ]);
+    const [exerciseStats, pronunciationSessions, recentPronunciation] =
+      await Promise.all([
+        this.prisma.exerciseSession.aggregate({
+          where: { childId },
+          _count: { _all: true },
+          _sum: { durationSeconds: true },
+        }),
+        this.prisma.pronunciationSession.findMany({
+          where: { childId },
+          select: { aiFeedback: true },
+        }),
+        this.prisma.pronunciationSession.findMany({
+          where: { childId, createdAt: { gte: soundProgressSince(now) } },
+          select: { aiFeedback: true, targetLang: true, createdAt: true },
+        }),
+      ]);
 
     const accuracies = pronunciationSessions
       .map((session) => this.parseAccuracy(session.aiFeedback))
@@ -41,6 +47,8 @@ export class ProgressService {
                 accuracies.length,
             )
           : null,
+      // Per sound (r, sh, l…): right attempts in the last 7 days and the 7 before.
+      soundProgress: computeSoundProgress(recentPronunciation, now),
     };
   }
 
