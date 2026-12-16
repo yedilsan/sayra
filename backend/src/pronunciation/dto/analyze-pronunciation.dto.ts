@@ -14,13 +14,20 @@ export class AnalyzePronunciationDto {
   @IsString()
   childId: string;
 
-  @ApiProperty({ description: 'The word the user is attempting to pronounce', example: 'hello' })
+  @ApiProperty({
+    description: 'The word the user is attempting to pronounce',
+    example: 'hello',
+  })
   @IsString()
   @MinLength(1)
   @MaxLength(255)
   targetWord: string;
 
-  @ApiProperty({ description: 'Target language of the word', enum: Lang, example: Lang.EN })
+  @ApiProperty({
+    description: 'Target language of the word',
+    enum: Lang,
+    example: Lang.EN,
+  })
   @IsEnum(Lang)
   language: Lang;
 
