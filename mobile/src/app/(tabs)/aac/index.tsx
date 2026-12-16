@@ -12,13 +12,20 @@ import {
 } from 'react-native';
 
 import { AacCategoryChip } from '@/components/AacCategoryChip';
-import { AAC_TILE_ROW_HEIGHT, AacTile } from '@/components/AacTile';
+import { AacTile } from '@/components/AacTile';
 import { Icon } from '@/components/Icon';
 import { useAacCategories, useAacCategoryCards, useAacCoreCards } from '@/hooks/useAac';
 import { useSpeak } from '@/hooks/useSpeak';
 import { useAuthStore } from '@/store/auth-store';
 import { colors, radii, spacing, type } from '@/theme';
 import type { AacCard } from '@/types';
+import {
+  AAC_CAROUSEL_PADDING_Y,
+  AAC_MAX_ROWS,
+  AAC_ROW_GAP,
+  chunkIntoColumns,
+  rowsThatFit,
+} from '@/utils/aac-layout';
 import { getKidColor } from '@/utils/kid-color';
 import { pickLocalized } from '@/utils/localized';
 
@@ -29,32 +36,8 @@ interface StripWord {
   colorKey: string;
 }
 
-const MAX_ROWS = 4;
-const MIN_ROWS = 1;
-const ROW_GAP = 12;
-const CAROUSEL_PADDING_Y = spacing.sm;
-
-function chunkIntoColumns<T>(items: T[], rows: number): T[][] {
-  const columns: T[][] = [];
-  for (let i = 0; i < items.length; i += rows) {
-    columns.push(items.slice(i, i + rows));
-  }
-  return columns;
-}
-
-/**
- * The carousel is a horizontal strip of fixed-height rows, so on short screens four rows
- * would overflow and push the category row off-screen. Fit as many rows as the measured
- * space allows instead — fewer rows just means more columns to scroll through, and every
- * tile stays reachable.
- */
-function rowsThatFit(measuredHeight: number): number {
-  // onLayout reports the zone's border box, so drop its own padding first — counting
-  // that as usable space is what lets an extra row in and clips the labels off it.
-  const usable = measuredHeight - CAROUSEL_PADDING_Y * 2;
-  const rows = Math.floor((usable + ROW_GAP) / (AAC_TILE_ROW_HEIGHT + ROW_GAP));
-  return Math.max(MIN_ROWS, Math.min(MAX_ROWS, rows));
-}
+const ROW_GAP = AAC_ROW_GAP;
+const CAROUSEL_PADDING_Y = AAC_CAROUSEL_PADDING_Y;
 
 export default function AacScreen() {
   const { t } = useTranslation();
@@ -71,7 +54,7 @@ export default function AacScreen() {
 
   const tiles: AacCard[] = selectedCategoryId ? categoryCardsQuery.data ?? [] : coreCardsQuery.data ?? [];
   const isLoadingTiles = selectedCategoryId ? categoryCardsQuery.isPending : coreCardsQuery.isPending;
-  const rows = carouselHeight === null ? MAX_ROWS : rowsThatFit(carouselHeight);
+  const rows = carouselHeight === null ? AAC_MAX_ROWS : rowsThatFit(carouselHeight);
   const columns = useMemo(() => chunkIntoColumns(tiles, rows), [tiles, rows]);
 
   function handleCarouselLayout(event: LayoutChangeEvent) {
@@ -147,7 +130,7 @@ export default function AacScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.carouselZone} onLayout={handleCarouselLayout}>
+      <View style={styles.carouselZone} onLayout={handleCarouselLayout} testID="aac-carousel">
         {isLoadingTiles || carouselHeight === null ? (
           <ActivityIndicator color={colors.primary} />
         ) : (
