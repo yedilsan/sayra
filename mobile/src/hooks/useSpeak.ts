@@ -21,7 +21,7 @@ export function useSpeak() {
       await setAudioModeAsync({ playsInSilentMode: true });
 
       file = new File(Paths.cache, `tts-${Date.now()}.mp3`);
-      file.write(new Uint8Array(bytes));
+      await file.write(new Uint8Array(bytes));
 
       const player = createAudioPlayer(file.uri);
       const capturedFile = file;

@@ -57,7 +57,7 @@ For English there is a second, local engine (opt-in): the [ZIPA](https://github.
 - Swagger / OpenAPI documentation
 
 **Mobile**
-- React Native + Expo (SDK 54)
+- React Native + Expo (SDK 58)
 - Expo Router for navigation
 - Zustand (state) + TanStack Query (server state)
 - i18next for interface localization

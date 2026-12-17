@@ -1,12 +1,12 @@
 # Say Ra — mobile app
 
-React Native (**Expo SDK 54**) app for Say Ra, a multilingual (RU/KZ/JA/EN) speech-therapy
+React Native (**Expo SDK 58**) app for Say Ra, a multilingual (RU/KZ/JA/EN) speech-therapy
 app for children. Ported from the interactive HTML prototype in `design-reference/`,
 wired to the NestJS API in `../backend`.
 
-> Pinned to SDK 54 (RN 0.81, React 19.1) to stay compatible with Expo Go 54.x. Don't run
-> `npx expo install --fix` after bumping `expo` unless you intend to move SDKs — verify
-> the target Expo Go supports it first.
+> On SDK 58 (RN 0.88, React 19.3). Expo Go from the App Store / Google Play runs only the
+> newest SDK, so the app has to follow it to keep opening in Expo Go. Before moving to a new
+> SDK, check that the store Expo Go supports it, then follow https://docs.expo.dev/workflow/upgrading-expo-sdk-walkthrough/.
 
 ## Setup
 
