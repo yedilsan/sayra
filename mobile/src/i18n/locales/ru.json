@@ -145,7 +145,10 @@
     "heardAs": "Услышано: {{heard}}",
     "legendClear": "зелёный: чётко",
     "legendPractice": "оранжевый: потренируемся",
-    "notConfigured": "Проверка произношения на этом языке пока не настроена на сервере."
+    "notConfigured": "Проверка произношения на этом языке пока не настроена на сервере.",
+    "summaryScore": "Оценка: {{score}}%",
+    "wordsSummary": "Чётко получилось {{correct}} из {{total}} слов.",
+    "summaryRow": "{{word}}: {{score}}%"
   },
   "therapists": {
     "title": "Логопеды",

@@ -27,6 +27,12 @@ import { useAuthStore } from '@/store/auth-store';
 import { useChildStore } from '@/store/child-store';
 import { colors, kidColors, radii, spacing, type } from '@/theme';
 import type { PronunciationFeedback } from '@/types';
+import {
+  accuracyToStars,
+  itemScore,
+  summarizeSession,
+  type ItemResult,
+} from '@/utils/session-summary';
 import { buildSoundBreakdown } from '@/utils/sound-breakdown';
 
 export default function PronunciationSessionScreen() {
@@ -44,8 +50,8 @@ export default function PronunciationSessionScreen() {
   // What speech-to-text heard (RU/KZ/JA); ZIPA results carry their own sounds.
   const [transcript, setTranscript] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Step-by-step "Sounds": whether each item's target sound was said right (by index).
-  const [results, setResults] = useState<Record<number, boolean>>({});
+  // The last checked try of each word, by its place in the session; summed up at the end.
+  const [results, setResults] = useState<Record<number, ItemResult>>({});
   const [finished, setFinished] = useState(false);
 
   useEffect(() => {
@@ -58,7 +64,8 @@ export default function PronunciationSessionScreen() {
   const { items, isLoading: itemsLoading } = usePronunciationItems(typeId, lang, sound);
   const item = items.length > 0 ? items[index % items.length] : undefined;
   const isPictureType = typeId === 'picture';
-  // A chosen sound goes once through its syllables and words, then shows a summary.
+  // Every session goes once through its words, then shows a summary.
+  // A chosen sound (English "Sounds") goes through its syllables and words in steps.
   const isSoundSteps = items.some((entry) => entry.step);
   const isLastItem = index >= items.length - 1;
 
@@ -117,7 +124,9 @@ export default function PronunciationSessionScreen() {
         : null;
       setFeedback(parsed);
       setTranscript(session.transcript);
-      setResults((prev) => ({ ...prev, [index]: parsed?.isCorrect ?? false }));
+      const isCorrect = parsed?.isCorrect ?? false;
+      const accuracy = typeof parsed?.accuracy === 'number' ? parsed.accuracy : null;
+      setResults((prev) => ({ ...prev, [index]: { isCorrect, accuracy } }));
       setPhase('result');
     } catch (err) {
       if (!isMounted.current) {
@@ -164,11 +173,11 @@ export default function PronunciationSessionScreen() {
     setTranscript(null);
     setError(null);
     setPhase('idle');
-    if (isSoundSteps && isLastItem) {
+    if (isLastItem) {
       setFinished(true);
       return;
     }
-    setIndex((prev) => (prev + 1) % Math.max(items.length, 1));
+    setIndex((prev) => prev + 1);
   }
 
   function handleRestart() {
@@ -204,18 +213,54 @@ export default function PronunciationSessionScreen() {
       : typeLabels[typeId];
 
   if (finished) {
-    const total = items.length;
-    const correct = Object.values(results).filter(Boolean).length;
+    const summary = summarizeSession(results, items.length);
     return (
       <ScrollView contentContainerStyle={styles.content}>
         <ScreenHeader backLabel={headerLabel} />
         <Card style={styles.promptCard}>
           <Mascot mood="cheer" size={96} />
           <Text style={styles.resultHeadline}>{t('pronunciation.soundDone')}</Text>
-          <Stars earned={accuracyToStars(total > 0 ? (100 * correct) / total : null, false)} total={3} />
-          <Text style={styles.summaryText}>
-            {t('pronunciation.soundSummary', { correct, total, sound: item?.targetSound ?? '' })}
+          <Stars earned={summary.stars} total={3} />
+          <Text style={styles.summaryScore}>
+            {t('pronunciation.summaryScore', { score: summary.score })}
           </Text>
+          <Text style={styles.summaryText}>
+            {isSoundSteps
+              ? t('pronunciation.soundSummary', {
+                  correct: summary.correct,
+                  total: summary.total,
+                  sound: item?.targetSound ?? '',
+                })
+              : t('pronunciation.wordsSummary', {
+                  correct: summary.correct,
+                  total: summary.total,
+                })}
+          </Text>
+        </Card>
+        <Card style={styles.summaryList}>
+          {items.map((entry, entryIndex) => {
+            const result = results[entryIndex];
+            const score = result ? itemScore(result) : 0;
+            const isClear = result?.isCorrect ?? false;
+            return (
+              <View
+                key={`${entryIndex}-${entry.word}`}
+                style={styles.summaryRow}
+                accessible
+                accessibilityLabel={t('pronunciation.summaryRow', { word: entry.word, score })}
+              >
+                <View
+                  style={[styles.summaryDot, isClear ? styles.summaryDotClear : styles.summaryDotPractice]}
+                />
+                <Text style={styles.summaryWord} numberOfLines={1}>
+                  {entry.word}
+                </Text>
+                <Text style={[styles.summaryPercent, isClear ? styles.percentClear : null]}>
+                  {`${score}%`}
+                </Text>
+              </View>
+            );
+          })}
         </Card>
         <View style={styles.resultButtons}>
           <Button
@@ -226,7 +271,7 @@ export default function PronunciationSessionScreen() {
           />
           <Button
             variant="kid"
-            label={t('pronunciation.otherSound')}
+            label={isSoundSteps ? t('pronunciation.otherSound') : t('pronunciation.finish')}
             onPress={() => router.back()}
             style={styles.flexButton}
           />
@@ -240,7 +285,7 @@ export default function PronunciationSessionScreen() {
       <ScreenHeader
         backLabel={headerLabel}
         accessory={
-          isSoundSteps ? <ProgressSegments total={items.length} done={index} /> : undefined
+          items.length > 0 ? <ProgressSegments total={items.length} done={index} /> : undefined
         }
       />
 
@@ -295,9 +340,7 @@ export default function PronunciationSessionScreen() {
             />
             <Button
               variant="kid"
-              label={
-                isSoundSteps && isLastItem ? t('pronunciation.finish') : t('pronunciation.next')
-              }
+              label={isLastItem ? t('pronunciation.finish') : t('pronunciation.next')}
               onPress={handleNext}
               style={styles.flexButton}
             />
@@ -316,20 +359,6 @@ export default function PronunciationSessionScreen() {
       )}
     </ScrollView>
   );
-}
-
-/** 3 stars for a clean attempt, fewer as accuracy drops. */
-function accuracyToStars(accuracy: number | null, isCorrect: boolean): number {
-  if (accuracy === null) {
-    return isCorrect ? 3 : 1;
-  }
-  if (accuracy >= 85) {
-    return 3;
-  }
-  if (accuracy >= 60) {
-    return 2;
-  }
-  return 1;
 }
 
 const styles = StyleSheet.create({
@@ -359,6 +388,42 @@ const styles = StyleSheet.create({
     ...type.body,
     color: colors.ink,
     textAlign: 'center',
+  },
+  summaryScore: {
+    ...type.bodyStrong,
+    color: colors.inkMuted,
+  },
+  summaryList: {
+    gap: 10,
+    borderRadius: radii.lg,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  summaryDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  summaryDotClear: {
+    backgroundColor: kidColors.mint.main,
+  },
+  summaryDotPractice: {
+    backgroundColor: colors.warning,
+  },
+  summaryWord: {
+    ...type.bodyStrong,
+    flex: 1,
+    color: colors.ink,
+  },
+  summaryPercent: {
+    ...type.bodyStrong,
+    color: colors.inkMuted,
+  },
+  percentClear: {
+    color: colors.success,
   },
   pictureBox: {
     width: 132,

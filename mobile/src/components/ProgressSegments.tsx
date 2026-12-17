@@ -20,6 +20,7 @@ export function ProgressSegments({
   return (
     <View
       style={styles.row}
+      accessible
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: total, now: done }}
     >
