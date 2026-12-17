@@ -1,0 +1,186 @@
+import { screen, userEvent, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
+
+import * as authApi from '@/api/auth';
+import * as childrenApi from '@/api/children';
+import * as progressApi from '@/api/progress';
+import * as usersApi from '@/api/users';
+import ProfileScreen from '@/app/(tabs)/profile';
+import { useAuthStore } from '@/store/auth-store';
+import { useChildStore } from '@/store/child-store';
+import { makeChild, makeUser, renderWithQuery, resetStores, signIn } from '@/test-utils';
+import type { ProgressSummary, SoundProgress } from '@/types';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
+jest.mock('@/api/auth', () => ({ logout: jest.fn() }));
+jest.mock('@/api/children', () => ({ getChildren: jest.fn() }));
+jest.mock('@/api/progress', () => ({ getSessions: jest.fn(), getSummary: jest.fn() }));
+jest.mock('@/api/users', () => ({ updateMe: jest.fn() }));
+
+function summary(overrides: Partial<ProgressSummary> = {}): ProgressSummary {
+  return {
+    exercisesCompleted: 12,
+    totalPracticeSeconds: 3_900,
+    pronunciationAttempts: 30,
+    averagePronunciationAccuracy: 78.6,
+    ...overrides,
+  };
+}
+
+function sound(id: string, thisWeek: [number, number], lastWeek: [number, number]): SoundProgress {
+  return {
+    sound: id,
+    language: 'EN',
+    thisWeek: { correct: thisWeek[0], attempts: thisWeek[1] },
+    lastWeek: { correct: lastWeek[0], attempts: lastWeek[1] },
+  };
+}
+
+/** The first argument react-query passed to the mocked API call. */
+function firstPayload(fn: jest.Mock) {
+  return fn.mock.calls[0][0];
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  resetStores();
+  signIn('EN');
+  useChildStore.setState({ activeChildId: 'child-1' });
+  jest.mocked(childrenApi.getChildren).mockResolvedValue([
+    makeChild({ id: 'child-1', name: 'Aru', age: 5 }),
+    makeChild({ id: 'child-2', name: 'Timur', age: 7 }),
+  ]);
+  jest.mocked(progressApi.getSummary).mockResolvedValue(summary());
+  jest.mocked(progressApi.getSessions).mockResolvedValue([]);
+  jest.mocked(authApi.logout).mockResolvedValue(undefined as never);
+});
+
+describe('profile screen', () => {
+  it("shows the active child's numbers", async () => {
+    await renderWithQuery(<ProfileScreen />);
+
+    expect(await screen.findByText("Aru's progress")).toBeOnTheScreen();
+    expect(await screen.findByText('12')).toBeOnTheScreen();
+    expect(screen.getByText('exercises done')).toBeOnTheScreen();
+    expect(screen.getByText('1h 5m')).toBeOnTheScreen();
+    expect(screen.getByText('30')).toBeOnTheScreen();
+    expect(screen.getByText('79%')).toBeOnTheScreen();
+    expect(progressApi.getSummary).toHaveBeenCalledWith('child-1');
+    expect(progressApi.getSessions).toHaveBeenCalledWith('child-1');
+  });
+
+  it('shows a dash when no try has been scored yet', async () => {
+    jest
+      .mocked(progressApi.getSummary)
+      .mockResolvedValue(summary({ pronunciationAttempts: 0, averagePronunciationAccuracy: null }));
+    await renderWithQuery(<ProfileScreen />);
+
+    expect(await screen.findByText('—')).toBeOnTheScreen();
+  });
+
+  it('shows how each sound went this week against the week before', async () => {
+    jest.mocked(progressApi.getSummary).mockResolvedValue(
+      summary({
+        soundProgress: [
+          sound('sh', [0, 0], [4, 5]),
+          sound('r', [8, 10], [5, 10]),
+          sound('l', [3, 6], [6, 8]),
+        ],
+      }),
+    );
+    await renderWithQuery(<ProfileScreen />);
+
+    expect(await screen.findByText('Sounds this week')).toBeOnTheScreen();
+    // r: 80% now, 50% the week before.
+    expect(screen.getByText('as in "rabbit"')).toBeOnTheScreen();
+    expect(screen.getByText('80%')).toBeOnTheScreen();
+    expect(screen.getByText('8 of 10 right')).toBeOnTheScreen();
+    expect(screen.getByText('+30% vs last week')).toBeOnTheScreen();
+    // l: 50% now, 75% before.
+    expect(screen.getByText('3 of 6 right')).toBeOnTheScreen();
+    expect(screen.getByText('−25% vs last week')).toBeOnTheScreen();
+    // sh: not tried this week, so it goes last with last week's share.
+    expect(screen.getByText('Not practised this week, 80% before')).toBeOnTheScreen();
+
+    const rows = screen.getAllByLabelText(/^(r|sh|l), /);
+    expect(rows.map((row) => row.props.accessibilityLabel.split(',')[0])).toEqual(['r', 'l', 'sh']);
+  });
+
+  it('explains where sound results come from before there are any', async () => {
+    await renderWithQuery(<ProfileScreen />);
+
+    expect(await screen.findByText(/No tries with r, sh, l, s or th yet/)).toBeOnTheScreen();
+  });
+
+  it('hides the sounds card in languages without sound-by-sound scoring', async () => {
+    signIn('RU');
+    await renderWithQuery(<ProfileScreen />);
+
+    expect(await screen.findByText('12')).toBeOnTheScreen();
+    expect(screen.queryByText('Sounds this week')).not.toBeOnTheScreen();
+  });
+
+  it("saves the parent's new name", async () => {
+    jest.mocked(usersApi.updateMe).mockResolvedValue(makeUser({ name: 'Dana' }));
+    const user = userEvent.setup();
+    await renderWithQuery(<ProfileScreen />);
+
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeOnTheScreen();
+    const field = screen.getByLabelText('Your name');
+    await user.clear(field);
+    await user.type(field, '  Dana ');
+    await user.press(screen.getByRole('button', { name: 'Save' }));
+
+    expect(firstPayload(jest.mocked(usersApi.updateMe))).toEqual({ name: 'Dana' });
+    await waitFor(() => expect(useAuthStore.getState().user?.name).toBe('Dana'));
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeOnTheScreen();
+  });
+
+  it('switches the active child and loads their progress', async () => {
+    const user = userEvent.setup();
+    await renderWithQuery(<ProfileScreen />);
+
+    const timur = await screen.findByRole('button', { name: /Timur/ });
+    expect(screen.getByRole('button', { name: /Aru/ })).toBeSelected();
+    expect(timur).not.toBeSelected();
+
+    await user.press(timur);
+
+    expect(useChildStore.getState().activeChildId).toBe('child-2');
+    expect(await screen.findByText("Timur's progress")).toBeOnTheScreen();
+    expect(progressApi.getSummary).toHaveBeenCalledWith('child-2');
+  });
+
+  it('opens the form for a new child', async () => {
+    const user = userEvent.setup();
+    await renderWithQuery(<ProfileScreen />);
+
+    await user.press(screen.getByRole('button', { name: 'Add' }));
+    expect(router.push).toHaveBeenCalledWith('/children/new');
+  });
+
+  it("changes the parent's language", async () => {
+    jest.mocked(usersApi.updateMe).mockResolvedValue(makeUser({ language: 'RU' }));
+    const user = userEvent.setup();
+    await renderWithQuery(<ProfileScreen />);
+
+    expect(screen.getByRole('button', { name: 'English' })).toBeSelected();
+    await user.press(screen.getByRole('button', { name: 'Русский' }));
+
+    expect(firstPayload(jest.mocked(usersApi.updateMe))).toEqual({ language: 'RU' });
+    await waitFor(() => expect(useAuthStore.getState().user?.language).toBe('RU'));
+  });
+
+  it('logs out even when the server does not answer', async () => {
+    jest.mocked(authApi.logout).mockRejectedValue(new Error('Network Error'));
+    const user = userEvent.setup();
+    await renderWithQuery(<ProfileScreen />);
+
+    await user.press(screen.getByRole('button', { name: 'Log out' }));
+
+    await waitFor(() => expect(useAuthStore.getState().accessToken).toBeNull());
+    expect(authApi.logout).toHaveBeenCalled();
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useChildStore.getState().activeChildId).toBeNull();
+  });
+});

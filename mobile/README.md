@@ -31,7 +31,8 @@ The backend must be running (`cd ../backend && npm run start:dev`) and seeded
 
 - `npm run test:jest` — screens and app logic with [jest-expo](https://docs.expo.dev/develop/unit-testing/)
   and React Native Testing Library: the AAC board, exercise screens and the listen-and-point
-  quiz, the stores, the API client's token refresh, text-to-speech playback and the utils.
+  quiz, pronunciation practice (recording is mocked), the profile with sound progress, the Ra
+  assistant, the stores, the API client's token refresh, text-to-speech playback and the utils.
   Tests sit next to the code in `__tests__/` folders; screen tests are in `src/__tests__/screens/`
   (not under `src/app/`, where every file becomes a route). Shared helpers are in `src/test-utils/`.
 - `npm run test:node` — the pronunciation result logic (`src/utils/sound-breakdown.ts`,
