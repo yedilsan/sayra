@@ -122,6 +122,7 @@ ANTHROPIC_API_KEY=       # AI assistant + Whisper scoring (languages not in PRON
 # Phone-level scoring (optional, see below). Comma-separated: EN today.
 PRONUNCIATION_ZIPA_LANGUAGES=
 PHONE_SERVICE_URL=http://127.0.0.1:8001
+PHONE_SERVICE_AUTOSTART=true   # npm start also starts phone-service/.venv (false: run it yourself)
 
 # Optional. Picture and video uploads from the admin panel. Without all three
 # the server still starts, POST /admin/uploads answers 503 (code UPLOADS_DISABLED)
@@ -213,7 +214,12 @@ python scripts/download_assets.py          # ZIPA model from Hugging Face + CMUd
 
 `download_assets.py --precision int8` downloads a smaller, faster model (slightly less accurate).
 
-**2. Run.**
+**2. Run.** With `PRONUNCIATION_ZIPA_LANGUAGES` set (step 3), `npm start` / `npm run start:dev`
+in `backend/` starts the phone service from `phone-service/.venv` too, in the same window
+(its lines start with `[zipa]`), and Ctrl+C stops both. If one is already running on
+`PHONE_SERVICE_URL`, it is reused. If `.venv` is missing, the backend still starts and prints how
+to set it up. To keep running it yourself, set `PHONE_SERVICE_AUTOSTART=false` in `backend/.env`
+(`PHONE_SERVICE_PYTHON` points it at another Python). By hand:
 
 ```bash
 uvicorn app:app --host 127.0.0.1 --port 8001
