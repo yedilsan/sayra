@@ -58,6 +58,15 @@ function RootNavigator() {
   const preferredLang = useLanguageStore((state) => state.preferredLang);
   const gate = useAppGate(!!accessToken);
 
+  // However the session ends (sign-out, or a refresh the server refused), drop the cached
+  // data: it belongs to that session, and a failed request's pending retry would otherwise
+  // hold the next sign-in's queries on a spinner.
+  useEffect(() => {
+    if (!accessToken) {
+      queryClient.clear();
+    }
+  }, [accessToken]);
+
   // Once signed in the account's language wins; before that, fall back to the choice
   // made on the first-launch picker.
   useEffect(() => {
@@ -77,6 +86,12 @@ function RootNavigator() {
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+      {/* `/` is never shown: with it guarded off, any URL the user may not see (including
+          `/`) falls back to the first screen below that they may, so nobody lands on a
+          blank page. See app/index.tsx. */}
+      <Stack.Protected guard={false}>
+        <Stack.Screen name="index" />
+      </Stack.Protected>
       <Stack.Protected guard={gate.status === 'ready'}>
         <Stack.Screen name="(tabs)" />
       </Stack.Protected>
