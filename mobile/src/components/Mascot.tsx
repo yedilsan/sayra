@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { View } from 'react-native';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 
 /**
@@ -51,19 +52,24 @@ function Mouth({ mood }: { mood: MascotMood }) {
 
 export const Mascot = memo(function Mascot({ mood = 'happy', size = 96 }: MascotProps) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 120 120" accessibilityElementsHidden>
-      {RAYS.map((ray, index) => (
-        <Circle key={index} cx={ray.cx} cy={ray.cy} r={9} fill="#FFC83D" />
-      ))}
-      <Circle cx={60} cy={60} r={42} fill="#FFC83D" />
-      <Circle cx={60} cy={60} r={36} fill="#FFD666" />
-      <Ellipse cx={38} cy={68} rx={7} ry={4.5} fill="#FF9E8F" />
-      <Ellipse cx={82} cy={68} rx={7} ry={4.5} fill="#FF9E8F" />
-      <Ellipse cx={47} cy={55} rx={5} ry={6.5} fill="#17233B" />
-      <Ellipse cx={73} cy={55} rx={5} ry={6.5} fill="#17233B" />
-      <Circle cx={48.8} cy={52.6} r={1.8} fill="#FFFFFF" />
-      <Circle cx={74.8} cy={52.6} r={1.8} fill="#FFFFFF" />
-      <Mouth mood={mood} />
-    </Svg>
+    // Decorative, so hidden from screen readers. `aria-hidden` sits on a View because Svg
+    // passes unknown props straight to the DOM on web, where `accessibilityElementsHidden`
+    // made React log an error.
+    <View aria-hidden style={{ width: size, height: size }}>
+      <Svg width={size} height={size} viewBox="0 0 120 120">
+        {RAYS.map((ray, index) => (
+          <Circle key={index} cx={ray.cx} cy={ray.cy} r={9} fill="#FFC83D" />
+        ))}
+        <Circle cx={60} cy={60} r={42} fill="#FFC83D" />
+        <Circle cx={60} cy={60} r={36} fill="#FFD666" />
+        <Ellipse cx={38} cy={68} rx={7} ry={4.5} fill="#FF9E8F" />
+        <Ellipse cx={82} cy={68} rx={7} ry={4.5} fill="#FF9E8F" />
+        <Ellipse cx={47} cy={55} rx={5} ry={6.5} fill="#17233B" />
+        <Ellipse cx={73} cy={55} rx={5} ry={6.5} fill="#17233B" />
+        <Circle cx={48.8} cy={52.6} r={1.8} fill="#FFFFFF" />
+        <Circle cx={74.8} cy={52.6} r={1.8} fill="#FFFFFF" />
+        <Mouth mood={mood} />
+      </Svg>
+    </View>
   );
 });
