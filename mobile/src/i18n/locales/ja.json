@@ -145,7 +145,10 @@
     "heardAs": "聞こえた音: {{heard}}",
     "legendClear": "緑: はっきり",
     "legendPractice": "オレンジ: 練習しよう",
-    "notConfigured": "この言語の発音チェックはまだサーバーで設定されていません。"
+    "notConfigured": "この言語の発音チェックはまだサーバーで設定されていません。",
+    "summaryScore": "スコア: {{score}}%",
+    "wordsSummary": "{{total}} 語中 {{correct}} 語はっきり言えました。",
+    "summaryRow": "{{word}}: {{score}}%"
   },
   "therapists": {
     "title": "言語聴覚士",

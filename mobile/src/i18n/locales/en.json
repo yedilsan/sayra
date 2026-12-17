@@ -145,7 +145,10 @@
     "heardAs": "Heard: {{heard}}",
     "legendClear": "green: said clearly",
     "legendPractice": "orange: let's practise",
-    "notConfigured": "Pronunciation checks for this language aren't set up on the server yet."
+    "notConfigured": "Pronunciation checks for this language aren't set up on the server yet.",
+    "summaryScore": "Score: {{score}}%",
+    "wordsSummary": "Clear in {{correct}} of {{total}} words.",
+    "summaryRow": "{{word}}: {{score}}%"
   },
   "therapists": {
     "title": "Speech Therapists",

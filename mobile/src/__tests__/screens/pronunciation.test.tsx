@@ -290,6 +290,90 @@ describe('pronunciation session', () => {
     expect(screen.getByText('water')).toBeOnTheScreen();
   });
 
+  it('stops after the last word and shows each word\'s score and the overall score', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'words' });
+    const words = [
+      ['apple', 95, true],
+      ['water', 90, true],
+      ['tree', 40, false],
+      ['dog', 100, true],
+      ['bird', 55, false],
+    ] as const;
+    jest
+      .mocked(pronunciationApi.getPronunciationWords)
+      .mockResolvedValue(words.map(([word]) => ({ word, imageUrl: '' })));
+    const user = userEvent.setup();
+    await renderWithQuery(<PronunciationSessionScreen />);
+    expect(await screen.findByText('apple')).toBeOnTheScreen();
+
+    for (const [index, [word, accuracy, isCorrect]] of words.entries()) {
+      expect(screen.getByText(word)).toBeOnTheScreen();
+      expect(screen.getByRole('progressbar')).toHaveAccessibilityValue({ min: 0, max: 5, now: index });
+      jest
+        .mocked(pronunciationApi.analyzePronunciation)
+        .mockResolvedValueOnce(sessionWith({ accuracy, isCorrect }, word));
+      await recordOnce(user);
+      const isLast = index === words.length - 1;
+      await user.press(screen.getByRole('button', { name: isLast ? 'Finish' : 'Next' }));
+    }
+
+    // No sixth word: the session ends with a summary instead of starting over.
+    expect(pronunciationApi.analyzePronunciation).toHaveBeenCalledTimes(5);
+    expect(screen.getByText('You did it!')).toBeOnTheScreen();
+    expect(screen.getByText('Score: 76%')).toBeOnTheScreen();
+    expect(screen.getByText('Clear in 3 of 5 words.')).toBeOnTheScreen();
+    expect(screen.getByLabelText('2/3')).toBeOnTheScreen();
+    for (const [word, accuracy] of words) {
+      expect(screen.getByLabelText(`${word}: ${accuracy}%`)).toBeOnTheScreen();
+    }
+    expect(screen.queryByRole('button', { name: 'tap to record' })).not.toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Finish' }));
+    expect(router.back).toHaveBeenCalled();
+
+    await user.press(screen.getByRole('button', { name: 'Again' }));
+    expect(screen.getByText('apple')).toBeOnTheScreen();
+    expect(screen.queryByText('You did it!')).not.toBeOnTheScreen();
+  });
+
+  it('counts the last try of a word that was said again', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'words' });
+    jest.mocked(pronunciationApi.getPronunciationWords).mockResolvedValue([{ word: 'apple', imageUrl: '' }]);
+    const user = userEvent.setup();
+    await renderWithQuery(<PronunciationSessionScreen />);
+    expect(await screen.findByText('apple')).toBeOnTheScreen();
+
+    jest
+      .mocked(pronunciationApi.analyzePronunciation)
+      .mockResolvedValueOnce(sessionWith({ accuracy: 30, isCorrect: false }, 'apple'))
+      .mockResolvedValueOnce(sessionWith({ accuracy: 88, isCorrect: true }, 'apple'));
+    await recordOnce(user);
+    await user.press(screen.getByRole('button', { name: 'Again' }));
+    await recordOnce(user);
+    await user.press(screen.getByRole('button', { name: 'Finish' }));
+
+    expect(screen.getByText('Score: 88%')).toBeOnTheScreen();
+    expect(screen.getByText('Clear in 1 of 1 words.')).toBeOnTheScreen();
+  });
+
+  it('ends the picture practice after the last picture too', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'picture' });
+    const user = userEvent.setup();
+    await renderWithQuery(<PronunciationSessionScreen />);
+    await act(async () => {});
+
+    const pictures = getPronunciationItems('picture', 'EN');
+    for (const [index] of pictures.entries()) {
+      await recordOnce(user);
+      const isLast = index === pictures.length - 1;
+      await user.press(screen.getByRole('button', { name: isLast ? 'Finish' : 'Next' }));
+    }
+
+    expect(screen.getByText('You did it!')).toBeOnTheScreen();
+    expect(screen.getByText(`Clear in ${pictures.length} of ${pictures.length} words.`)).toBeOnTheScreen();
+    expect(pronunciationApi.analyzePronunciation).toHaveBeenCalledTimes(pictures.length);
+  });
+
   it('falls back to the built-in words when the server has none', async () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'words' });
     jest.mocked(pronunciationApi.getPronunciationWords).mockResolvedValue([]);

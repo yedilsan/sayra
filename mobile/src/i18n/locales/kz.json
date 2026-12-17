@@ -145,7 +145,10 @@
     "heardAs": "Естілгені: {{heard}}",
     "legendClear": "жасыл: анық",
     "legendPractice": "қызғылт сары: жаттығайық",
-    "notConfigured": "Бұл тілде айтылымды тексеру серверде әлі бапталмаған."
+    "notConfigured": "Бұл тілде айтылымды тексеру серверде әлі бапталмаған.",
+    "summaryScore": "Баға: {{score}}%",
+    "wordsSummary": "Анық айтылған сөздер: {{correct}} / {{total}}.",
+    "summaryRow": "{{word}}: {{score}}%"
   },
   "therapists": {
     "title": "Логопедтер",
