@@ -150,10 +150,27 @@ a:focus-visible {
 }
 
 .split {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
-  align-items: flex-start;
+  align-items: start;
+}
+
+/* On a wide screen the list takes the free width and the editor keeps a
+   readable width beside it, pinned while the list scrolls. */
+@media (min-width: 1100px) {
+  .split {
+    grid-template-columns: minmax(340px, 1fr) minmax(420px, 600px);
+  }
+  .split.solo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .split > .form-pane {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+  }
 }
 
 .card {
@@ -163,13 +180,11 @@ a:focus-visible {
 }
 
 .list-pane {
-  flex: 1 1 340px;
   min-width: 0;
   overflow: hidden;
 }
 
 .form-pane {
-  flex: 999 1 480px;
   min-width: 0;
   padding: 24px;
   display: flex;

@@ -46,7 +46,7 @@ export function Users() {
         </div>
       </div>
       <div className="split">
-        <div className="card table-wrap" style={{ flex: '999 1 520px', minWidth: 0 }}>
+        <div className="card table-wrap" style={{ minWidth: 0 }}>
           <div style={{ padding: 12 }}>
             <label className="field">
               <span className="visually-hidden">Поиск</span>
@@ -103,7 +103,7 @@ export function Users() {
           </table>
           {data && list.length === 0 ? <div className="empty">Никого не нашлось.</div> : null}
         </div>
-        <div className="card form-pane" style={{ flex: '1 1 300px' }}>
+        <div className="card form-pane">
           {selected ? (
             <>
               <h2>{selected.name}</h2>

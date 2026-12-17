@@ -164,7 +164,7 @@ export function AacCards() {
           </button>
         ))}
       </div>
-      <div className="split">
+      <div className={`split${selectedId ? '' : ' solo'}`}>
         <div className="card list-pane">
           {loading && !data ? <Loading /> : null}
           {data && list.length === 0 ? <div className="empty">Карточек нет.</div> : null}
@@ -243,6 +243,9 @@ export function AacCards() {
               <button className="btn" type="submit" disabled={saving}>
                 {saving ? 'Сохраняю…' : 'Сохранить'}
               </button>
+              <button className="btn secondary" type="button" onClick={() => setSelectedId(null)}>
+                Закрыть
+              </button>
               <span className="spacer" />
               {selectedId !== 'new' ? (
                 <button
@@ -255,11 +258,7 @@ export function AacCards() {
               ) : null}
             </div>
           </form>
-        ) : (
-          <div className="card form-pane">
-            <p className="row-sub">Выбери карточку слева или создай новую.</p>
-          </div>
-        )}
+        ) : null}
       </div>
       {del.open ? (
         <ConfirmDelete
