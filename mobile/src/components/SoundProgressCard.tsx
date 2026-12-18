@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { ProgressBar } from '@/components/ProgressBar';
-import { getSoundPractice, getSoundPractices } from '@/content/sound-practice';
+import { displayWord, getSoundPractice, getSoundPractices } from '@/content/sound-practice';
 import { KID_COLOR_NAMES, colors, type } from '@/theme';
 import type { Lang, SoundProgress } from '@/types';
 import { soundProgressRows, type SoundProgressRow } from '@/utils/sound-progress';
@@ -34,7 +34,13 @@ export function SoundProgressCard({ progress, lang }: SoundProgressCardProps) {
       </View>
 
       {rows.length === 0 ? (
-        <Text style={styles.empty}>{t('profile.soundsEmpty')}</Text>
+        <Text style={styles.empty}>
+          {t('profile.soundsEmpty', {
+            sounds: getSoundPractices(lang)
+              .map((sound) => sound.label)
+              .join(', '),
+          })}
+        </Text>
       ) : (
         rows.map((row) => <SoundRow key={row.sound} row={row} lang={lang} />)
       )}
@@ -45,7 +51,8 @@ export function SoundProgressCard({ progress, lang }: SoundProgressCardProps) {
 function SoundRow({ row, lang }: { row: SoundProgressRow; lang: Lang }) {
   const { t } = useTranslation();
   const practice = getSoundPractice(lang, row.sound);
-  const example = practice?.items.find((item) => item.step === 'start')?.word;
+  const startWord = practice?.items.find((item) => item.step === 'start')?.word;
+  const example = startWord ? displayWord(startWord) : undefined;
   // Same colour as the sound's tile on the "Sounds" screen.
   const practiceIndex = getSoundPractices(lang).findIndex((sound) => sound.id === row.sound);
   const tint = colors.kid[KID_COLOR_NAMES[Math.max(0, practiceIndex) % KID_COLOR_NAMES.length]];

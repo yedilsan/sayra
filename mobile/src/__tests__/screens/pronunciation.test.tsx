@@ -89,15 +89,15 @@ describe('pronunciation types screen', () => {
     expect(router.push).toHaveBeenLastCalledWith('/pronunciation/session?type=picture');
   });
 
-  it('in other languages opens the plain "Sounds" session', async () => {
+  it('in Russian also sends "Sounds" to the sound picker', async () => {
     signIn('RU');
     const user = userEvent.setup();
     await renderWithQuery(<PronunciationTypesScreen />);
 
     // The screen follows the parent's language, but the test runs the English strings.
-    expect(screen.queryByText('One sound at a time: syllables, then words.')).not.toBeOnTheScreen();
+    expect(screen.getByText('One sound at a time: syllables, then words.')).toBeOnTheScreen();
     await user.press(screen.getByRole('button', { name: 'Sounds' }));
-    expect(router.push).toHaveBeenCalledWith('/pronunciation/session?type=sounds');
+    expect(router.push).toHaveBeenCalledWith('/pronunciation/sounds');
   });
 });
 
@@ -114,6 +114,22 @@ describe('sound picker', () => {
 
     await user.press(screen.getByRole('button', { name: 'sh' }));
     expect(router.push).toHaveBeenCalledWith('/pronunciation/session?type=sounds&sound=sh');
+  });
+
+  it('lists the Russian sounds without stress marks and opens the chosen one', async () => {
+    signIn('RU');
+    const user = userEvent.setup();
+    await renderWithQuery(<SoundsScreen />);
+
+    for (const sound of ['р', 'л', 'с', 'ш', 'ч']) {
+      expect(screen.getByRole('button', { name: sound })).toBeOnTheScreen();
+    }
+    expect(screen.getByText('ра · рыба · топор')).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'ш' }));
+    expect(router.push).toHaveBeenCalledWith(
+      `/pronunciation/session?type=sounds&sound=${encodeURIComponent('ш')}`,
+    );
   });
 });
 
@@ -262,6 +278,35 @@ describe('pronunciation session', () => {
     await user.press(screen.getByRole('button', { name: 'Again' }));
     expect(screen.getByText('ra')).toBeOnTheScreen();
     expect(screen.queryByText('You did it!')).not.toBeOnTheScreen();
+  });
+
+  it('shows Russian words without the stress mark but sends it for checking', async () => {
+    signIn('RU');
+    jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'sounds', sound: 'р' });
+    const user = userEvent.setup();
+    await renderWithQuery(<PronunciationSessionScreen />);
+
+    expect(screen.getByText('Sounds · р')).toBeOnTheScreen();
+    for (const syllable of ['ра', 'ро', 'ру']) {
+      expect(screen.getByText(syllable)).toBeOnTheScreen();
+      await recordOnce(user);
+      await user.press(screen.getByRole('button', { name: 'Next' }));
+    }
+    expect(screen.getByText('At the start of a word')).toBeOnTheScreen();
+    expect(screen.getByText('рыба')).toBeOnTheScreen();
+    await recordOnce(user);
+
+    const sent = jest.mocked(pronunciationApi.analyzePronunciation).mock.calls.map(([payload]) => [
+      payload.targetWord,
+      payload.language,
+      payload.targetSound,
+    ]);
+    expect(sent).toEqual([
+      ['ра', 'RU', 'р'],
+      ['ро', 'RU', 'р'],
+      ['ру', 'RU', 'р'],
+      ['ры\u0301ба', 'RU', 'р'],
+    ]);
   });
 
   it('practises English words picked by the server', async () => {

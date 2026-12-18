@@ -89,6 +89,9 @@ def heard_speech(lang: Language, segments: list, is_sound: bool) -> bool:
 
 def _msg(lang: Language, key: str, english: str, **values) -> str:
     template = lang.message(key)
+    if isinstance(values.get("word"), str):
+        # The child sees «рыба»; the stress mark (U+0301) only helps read the word.
+        values["word"] = values["word"].replace("\u0301", "")
     return (template or english).format(**values)
 
 

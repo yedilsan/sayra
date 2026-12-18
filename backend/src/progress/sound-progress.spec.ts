@@ -86,6 +86,29 @@ describe('soundResults', () => {
     ]);
   });
 
+  it('reads Russian and Kazakh sounds by their letters and IPA phones', () => {
+    // «рыба» practised on р, said right.
+    expect([...soundResults(targeted('р', 1), Lang.RU)]).toEqual([['р', true]]);
+    // Kazakh «қаз» on қ, said as к.
+    expect([...soundResults(targeted('қ', 0), Lang.KZ)]).toEqual([
+      ['қ', false],
+    ]);
+    // Whole word «шарик»: ш right, soft р (rʲ) counted as р and missed.
+    const sharik = JSON.stringify({
+      alignment: [
+        phone('ʂ', 'correct'),
+        phone('a', 'correct'),
+        phone('rʲ', 'substituted'),
+        phone('i', 'correct'),
+        phone('k', 'correct'),
+      ],
+    });
+    expect([...soundResults(sharik, Lang.RU)]).toEqual([
+      ['ш', true],
+      ['р', false],
+    ]);
+  });
+
   it('skips Whisper results, other languages and broken JSON', () => {
     const whisper = JSON.stringify({ accuracy: 70, isCorrect: false });
     expect(soundResults(whisper, Lang.EN).size).toBe(0);

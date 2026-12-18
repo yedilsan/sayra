@@ -33,13 +33,14 @@ export class AnalyzePronunciationDto {
 
   @ApiPropertyOptional({
     description:
-      'Practice sound to score on its own ("Sounds" practice), e.g. "r" or "sh". ' +
+      'Practice sound to score on its own ("Sounds" practice), e.g. "r", "sh", "р" or "қ". ' +
       'Only that sound in the word counts; used by the ZIPA engine.',
     example: 'r',
   })
   @IsOptional()
   @IsString()
-  @Matches(/^[a-z]{1,3}$/)
+  // Letters of any script (Latin, Cyrillic, kana), 1–3 of them.
+  @Matches(/^\p{L}{1,3}$/u)
   targetSound?: string;
 
   @ApiProperty({

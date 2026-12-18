@@ -7,7 +7,7 @@ import {
   type PronunciationItem,
   type PronunciationTypeId,
 } from '@/content/pronunciation-word-bank';
-import { getSoundPractice } from '@/content/sound-practice';
+import { displayWord, getSoundPractice } from '@/content/sound-practice';
 import { useAuthStore } from '@/store/auth-store';
 import type { Lang } from '@/types';
 
@@ -47,7 +47,12 @@ export function usePronunciationItems(
   const builtIn = useMemo(() => {
     const sound = type === 'sounds' ? getSoundPractice(lang, soundId) : undefined;
     if (sound) {
-      return sound.items.map((item) => ({ ...item, targetSound: sound.id }));
+      return sound.items.map((item) => ({
+        word: displayWord(item.word),
+        targetWord: item.word,
+        step: item.step,
+        targetSound: sound.id,
+      }));
     }
     return getPronunciationItems(type, lang);
   }, [type, lang, soundId]);

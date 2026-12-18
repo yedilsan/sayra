@@ -32,6 +32,14 @@ interface PronunciationFeedback {
   target?: PhoneAnalysis['target'];
 }
 
+/**
+ * The word without the Russian stress mark (U+0301, «ры́ба» -> «рыба»). The mark only helps
+ * phone-service read a word it has no entry for; it is not saved or sent to Whisper/Claude.
+ */
+export function plainWord(word: string): string {
+  return word.replace(/\u0301/g, '');
+}
+
 @Injectable()
 export class PronunciationService {
   private readonly openai: () => OpenAI;
@@ -76,7 +84,7 @@ export class PronunciationService {
     return this.prisma.pronunciationSession.create({
       data: {
         childId: dto.childId,
-        targetWord: dto.targetWord,
+        targetWord: plainWord(dto.targetWord),
         targetLang: dto.language,
         transcript,
         aiFeedback: JSON.stringify(feedback),
@@ -123,7 +131,7 @@ export class PronunciationService {
     const transcript = await this.transcribe(openai, audio, dto.language);
     const feedback = await this.compare(
       anthropic,
-      dto.targetWord,
+      plainWord(dto.targetWord),
       transcript,
       dto.language,
     );

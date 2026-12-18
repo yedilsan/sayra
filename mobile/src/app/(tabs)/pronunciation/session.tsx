@@ -65,7 +65,7 @@ export default function PronunciationSessionScreen() {
   const item = items.length > 0 ? items[index % items.length] : undefined;
   const isPictureType = typeId === 'picture';
   // Every session goes once through its words, then shows a summary.
-  // A chosen sound (English "Sounds") goes through its syllables and words in steps.
+  // A chosen sound ("Sounds") goes through its syllables and words in steps.
   const isSoundSteps = items.some((entry) => entry.step);
   const isLastItem = index >= items.length - 1;
 
@@ -107,7 +107,7 @@ export default function PronunciationSessionScreen() {
 
       const session = await analyzePronunciation({
         childId: activeChildId,
-        targetWord: item.word,
+        targetWord: item.targetWord ?? item.word,
         language: lang,
         audioUri: uri,
         audioName: 'recording.m4a',

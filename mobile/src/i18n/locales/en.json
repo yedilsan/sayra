@@ -180,7 +180,7 @@
     "thisWeek": "This week",
     "soundsTitle": "Sounds this week",
     "soundsHint": "How many tries with each sound came out right in the last 7 days",
-    "soundsEmpty": "No tries with r, sh, l, s or th yet. They show up after \"Sounds\" and \"Words\" practice.",
+    "soundsEmpty": "No tries with {{sounds}} yet. They show up after \"Sounds\" and \"Words\" practice.",
     "soundExample": "as in \"{{word}}\"",
     "soundCorrect": "{{correct}} of {{attempts}} right",
     "soundNoneThisWeek": "Not practised this week, {{percent}}% before",

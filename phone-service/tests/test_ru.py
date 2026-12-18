@@ -237,3 +237,9 @@ def test_stressed_vowel_swap_is_kept(ru):
 def test_unstressed_vowel_stays_loose(ru):
     # молоко̀: the unstressed о is still fine as а.
     assert run(ru, "молоко", "malako")["isCorrect"]
+
+
+def test_feedback_shows_the_word_without_its_stress_mark(ru):
+    # "Sounds" practice sends «ры́ба» so the rules can read it; the child sees «рыба».
+    out = run(ru, "ры\u0301ба", "lɨbə", target="р")
+    assert out["feedback"] == "Хорошая попытка! В слове «рыба» звук «р» прозвучал как «л»."

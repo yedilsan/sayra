@@ -109,11 +109,19 @@ describe('profile screen', () => {
   it('explains where sound results come from before there are any', async () => {
     await renderWithQuery(<ProfileScreen />);
 
-    expect(await screen.findByText(/No tries with r, sh, l, s or th yet/)).toBeOnTheScreen();
+    expect(await screen.findByText(/No tries with r, sh, l, s, th yet/)).toBeOnTheScreen();
+  });
+
+  it('names the sounds of the practice language before there are any results', async () => {
+    signIn('RU');
+    await renderWithQuery(<ProfileScreen />);
+
+    // The test runs the English strings; the sounds follow the parent's language.
+    expect(await screen.findByText(/No tries with р, л, с, ш, ч yet/)).toBeOnTheScreen();
   });
 
   it('hides the sounds card in languages without sound-by-sound scoring', async () => {
-    signIn('RU');
+    signIn('JA');
     await renderWithQuery(<ProfileScreen />);
 
     expect(await screen.findByText('12')).toBeOnTheScreen();
