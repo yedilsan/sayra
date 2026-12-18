@@ -4,11 +4,11 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { CategoryTile } from '@/components/CategoryTile';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { getSoundPractices } from '@/content/sound-practice';
+import { displayWord, getSoundPractices } from '@/content/sound-practice';
 import { useAuthStore } from '@/store/auth-store';
 import { KID_COLOR_NAMES, colors, spacing, type } from '@/theme';
 
-/** "Sounds" practice, step 0: pick the sound to work on (r, sh, l, s, th). */
+/** "Sounds" practice, step 0: pick the sound to work on (r, sh, l… in each language). */
 export default function PronunciationSoundsScreen() {
   const { t } = useTranslation();
   const lang = useAuthStore((state) => state.user?.language ?? 'EN');
@@ -25,7 +25,9 @@ export default function PronunciationSoundsScreen() {
           sound.items.find((item) => item.step === 'syllables')?.word,
           sound.items.find((item) => item.step === 'start')?.word,
           sound.items.find((item) => item.step === 'end')?.word,
-        ].filter(Boolean);
+        ]
+          .filter((word): word is string => Boolean(word))
+          .map(displayWord);
         return (
           <CategoryTile
             key={sound.id}
@@ -34,7 +36,7 @@ export default function PronunciationSoundsScreen() {
             icon="volume"
             color={KID_COLOR_NAMES[index % KID_COLOR_NAMES.length]}
             style={styles.tile}
-            onPress={() => router.push(`/pronunciation/session?type=sounds&sound=${sound.id}`)}
+            onPress={() => router.push(`/pronunciation/session?type=sounds&sound=${encodeURIComponent(sound.id)}`)}
           />
         );
       })}

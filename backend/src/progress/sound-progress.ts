@@ -5,8 +5,10 @@ const WEEK_MS = 7 * DAY_MS;
 
 /**
  * Sounds whose progress the profile shows, per language, with the phones that make
- * them (CMUdict/ARPAbet, stress digits removed). Same ids and phones as the "Sounds"
- * practice in phone-service (SOUND_TARGETS for PRACTICE_SOUNDS in languages/en.py).
+ * them. English: CMUdict/ARPAbet, stress digits removed, same ids and phones as the
+ * "Sounds" practice in phone-service (SOUND_TARGETS for PRACTICE_SOUNDS in languages/en.py).
+ * Russian and Kazakh: phone-service IPA, hard and soft counted as one sound (as its
+ * "Sounds" scoring does); ids are the letters the app sends (mobile content/sound-practice).
  * Languages missing here have no per-sound data yet (Whisper only scores whole words).
  */
 export const TRACKED_SOUNDS: Partial<Record<Lang, Record<string, string[]>>> = {
@@ -16,6 +18,20 @@ export const TRACKED_SOUNDS: Partial<Record<Lang, Record<string, string[]>>> = {
     l: ['L'],
     s: ['S'],
     th: ['TH'],
+  },
+  RU: {
+    р: ['r', 'rʲ'],
+    л: ['l', 'lʲ'],
+    с: ['s', 'sʲ'],
+    ш: ['ʂ'],
+    ч: ['tɕ'],
+  },
+  KZ: {
+    р: ['r'],
+    с: ['s'],
+    ш: ['ʃ'],
+    л: ['l'],
+    қ: ['q'],
   },
 };
 
@@ -62,8 +78,10 @@ export function soundProgressSince(now: Date): Date {
   return new Date(now.getTime() - 2 * WEEK_MS);
 }
 
-function stripStress(phone: string): string {
-  return phone.replace(/\d/g, '').toUpperCase();
+/** ARPAbet "AE1" -> "AE"; IPA phones (Russian, Kazakh) stay as they are. */
+function stripStress(phone: string, language: Lang): string {
+  const bare = phone.replace(/\d/g, '');
+  return language === Lang.EN ? bare.toUpperCase() : bare;
 }
 
 /**
@@ -114,7 +132,7 @@ export function soundResults(
     if (!item || typeof item.expected !== 'string') {
       continue; // an extra sound the child added, not one of the word's sounds
     }
-    const sound = soundOfPhone.get(stripStress(item.expected));
+    const sound = soundOfPhone.get(stripStress(item.expected, language));
     if (!sound) {
       continue;
     }

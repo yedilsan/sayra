@@ -247,8 +247,8 @@ For a language that goes to ZIPA, only words the phone service can score are kep
 for English, Russian and Kazakh "Words" practice: 5 new random words each time the screen opens.
 Picture and Japanese still use `mobile/src/content/pronunciation-word-bank.ts`.
 
-**Sounds practice (English).** The child picks a sound (r, sh, l, s, th) and goes through three
-steps: syllables ("ra", "ro", "ru"), the sound at the start of a word ("rabbit", "rain"), then in
+**Sounds practice.** The child picks a sound (English r, sh, l, s, th; Russian р л с ш ч; Kazakh
+р с ш л қ; Japanese ら さ か し) and goes through three steps: syllables ("ra", "ro", "ru"), the sound at the start of a word ("rabbit", "rain"), then in
 the middle and at the end ("carrot", "car"). The lists are in `mobile/src/content/sound-practice.ts`;
 the syllables have their own small lexicon in `phone-service/sayra_phones/languages/en.py`
 (`SYLLABLES`), because CMUdict lacks some of them. The app sends `targetSound=r` with each
@@ -287,9 +287,11 @@ What is judged loosely, on purpose:
 
 The answer adds `letters` to each expected sound (`{"phone": "j", "letters": "я"}`), so the app
 colours the written word sound by sound; feedback and tips are in Russian or Kazakh.
-"Sounds" practice in these languages is single sounds (`р`, `ш`, `қ`, ...) for now.
-
-Russian, Kazakh and Japanese "Sounds" still show single sounds, as before.
+"Sounds" practice goes through the same steps as in English and sends `targetSound=р`. Its
+Russian words not in the list carry the stress mark (`ры́ба`); the app, the saved word and the
+feedback show them without it. Japanese "Sounds" has the same steps but is scored as whole words
+(Whisper + Claude). `phone-service/tests/test_sound_practice.py` checks that every Russian and
+Kazakh practice word can be read and has its sound exactly once.
 
 A silent recording is not scored. When the loudest 20 ms is quieter than about -50 dBFS (dead or
 wrong microphone input), or ZIPA hears no vowel in a word, the phone service answers

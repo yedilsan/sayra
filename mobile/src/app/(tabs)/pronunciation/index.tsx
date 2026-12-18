@@ -23,7 +23,7 @@ export default function PronunciationTypesScreen() {
   const soundSteps = usesSoundSteps(lang);
 
   function open(typeId: PronunciationTypeId) {
-    // English "Sounds" first asks which sound, then goes through syllables and words.
+    // "Sounds" first asks which sound, then goes through syllables and words.
     if (typeId === 'sounds' && soundSteps) {
       router.push('/pronunciation/sounds');
       return;

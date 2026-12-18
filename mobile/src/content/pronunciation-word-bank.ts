@@ -4,8 +4,10 @@ import type { Lang } from '@/types';
 export type PronunciationTypeId = 'sounds' | 'words' | 'picture';
 
 export interface PronunciationItem {
-  /** The text actually sent to the backend as `targetWord` and shown to the child. */
+  /** The text shown to the child (and sent as `targetWord` when `targetWord` is unset). */
   word: string;
+  /** Sent to the backend instead of `word`, e.g. with a Russian stress mark («ры́ба»). */
+  targetWord?: string;
   /** Only used by the `picture` type — the image the child names. */
   imageUrl?: string;
   /** Step-by-step "Sounds" practice: the sound being scored and which step this item is. */

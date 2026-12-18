@@ -142,6 +142,26 @@ describe('PronunciationService', () => {
     expect(phoneAnalyze).not.toHaveBeenCalled();
   });
 
+  it('keeps a stress mark for ZIPA but saves the word without it', async () => {
+    const { service, phoneAnalyze, createSession } = build('EN,RU');
+    await service.analyze('u1', audio, {
+      childId: 'c1',
+      targetWord: 'ры\u0301ба',
+      language: Lang.RU,
+      targetSound: 'р',
+    } as never);
+    expect(phoneAnalyze).toHaveBeenCalledWith(
+      audio,
+      'ры\u0301ба',
+      Lang.RU,
+      'р',
+    );
+    const [[saved]] = createSession.mock.calls as [
+      [{ data: { targetWord: string } }],
+    ];
+    expect(saved.data.targetWord).toBe('рыба');
+  });
+
   it('uses Whisper for everything when the flag is empty', async () => {
     const { service, phoneAnalyze } = build(undefined);
     jest.spyOn(service as never, 'analyzeWithWhisper').mockResolvedValue({
