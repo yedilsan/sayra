@@ -35,6 +35,8 @@ jest.mock('@/api/progress', () => ({
   recordSoundLadderRun: jest.fn(),
   getSoundChecks: jest.fn(),
   recordSoundCheck: jest.fn(),
+  getDailyLessons: jest.fn(),
+  recordDailyLesson: jest.fn(),
 }));
 jest.mock('@/api/children', () => ({ getChildren: jest.fn() }));
 jest.mock('@/api/pronunciation', () => ({
@@ -92,6 +94,7 @@ beforeEach(() => {
   jest.mocked(pronunciationApi.analyzePronunciation).mockResolvedValue(sessionWith({}));
   jest.mocked(progressApi.getSoundLadders).mockResolvedValue([]);
   jest.mocked(progressApi.getSoundChecks).mockResolvedValue([]);
+  jest.mocked(progressApi.getDailyLessons).mockResolvedValue([]);
   jest.mocked(progressApi.recordSoundCheck).mockImplementation(async (_child, language, results) => ({
     id: 'check-1',
     language,

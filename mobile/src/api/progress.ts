@@ -75,3 +75,29 @@ export async function recordSoundCheck(
   });
   return data;
 }
+
+/** One finished "Today's lesson". */
+export interface DailyLesson {
+  id: string;
+  language: Lang;
+  sound: string;
+  correct: number;
+  total: number;
+  createdAt: string;
+}
+
+/** The child's lessons in one language over the last weeks, newest first. */
+export async function getDailyLessons(childId: string, language: Lang): Promise<DailyLesson[]> {
+  const { data } = await api.get<DailyLesson[]>(`/progress/${childId}/daily-lessons`, {
+    params: { language },
+  });
+  return data;
+}
+
+export async function recordDailyLesson(
+  childId: string,
+  lesson: { language: Lang; sound: string; correct: number; total: number },
+): Promise<DailyLesson> {
+  const { data } = await api.post<DailyLesson>(`/progress/${childId}/daily-lessons`, lesson);
+  return data;
+}

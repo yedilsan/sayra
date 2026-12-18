@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Lang } from '@prisma/client';
 import { ChildrenService } from '../children/children.service';
 import { PrismaService } from '../prisma/prisma.service';
+import type { DailyLessonDto } from './dto/daily-lesson.dto';
 import type { SoundCheckDto } from './dto/sound-check.dto';
 import type { SoundLadderRunDto } from './dto/sound-ladder-run.dto';
 import { soundCheckLevel } from './sound-check';
@@ -10,6 +11,16 @@ import { computeSoundProgress, soundProgressSince } from './sound-progress';
 
 const SESSIONS_LIMIT = 50;
 const SOUND_CHECKS_LIMIT = 10;
+/** How far back daily lessons are returned: long enough for any streak a family keeps. */
+const DAILY_LESSON_DAYS = 400;
+const DAILY_LESSON_FIELDS = {
+  id: true,
+  language: true,
+  sound: true,
+  correct: true,
+  total: true,
+  createdAt: true,
+} as const;
 
 @Injectable()
 export class ProgressService {
@@ -163,6 +174,41 @@ export class ProgressService {
       select: { id: true, language: true, results: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
       take: SOUND_CHECKS_LIMIT,
+    });
+  }
+
+  /** Saves one finished "Today's lesson". */
+  async recordDailyLesson(
+    userId: string,
+    childId: string,
+    lesson: DailyLessonDto,
+  ) {
+    await this.childrenService.findOwned(childId, userId);
+    return this.prisma.dailyLesson.create({
+      data: {
+        childId,
+        language: lesson.language,
+        sound: lesson.sound,
+        correct: Math.min(lesson.correct, lesson.total),
+        total: lesson.total,
+      },
+      select: DAILY_LESSON_FIELDS,
+    });
+  }
+
+  /**
+   * The child's lessons in one language over the last weeks, newest first: enough for the
+   * app to count days in a row and to see whether today's lesson is done.
+   */
+  async getDailyLessons(userId: string, childId: string, language: Lang) {
+    await this.childrenService.findOwned(childId, userId);
+    const since = new Date(
+      Date.now() - DAILY_LESSON_DAYS * 24 * 60 * 60 * 1000,
+    );
+    return this.prisma.dailyLesson.findMany({
+      where: { childId, language, createdAt: { gte: since } },
+      select: DAILY_LESSON_FIELDS,
+      orderBy: { createdAt: 'desc' },
     });
   }
 }

@@ -40,3 +40,13 @@ export function useSoundChecks(childId: string | null, language: Lang) {
     retry: (failures, error) => failures < 1 && !(isAxiosError(error) && error.response),
   });
 }
+
+/** The child's "Today's lesson" history in one language, newest first. */
+export function useDailyLessons(childId: string | null, language: Lang) {
+  return useQuery({
+    queryKey: ['progress', childId, 'daily-lessons', language],
+    queryFn: () => progressApi.getDailyLessons(childId as string, language),
+    enabled: !!childId,
+    retry: (failures, error) => failures < 1 && !(isAxiosError(error) && error.response),
+  });
+}

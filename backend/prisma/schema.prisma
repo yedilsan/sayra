@@ -38,6 +38,7 @@ model Child {
   pronunciationSessions PronunciationSession[]
   soundLadders          SoundLadder[]
   soundChecks           SoundCheck[]
+  dailyLessons          DailyLesson[]
 }
 
 enum Role {
@@ -184,6 +185,21 @@ model SoundCheck {
   child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
   language  Lang
   results   Json
+  createdAt DateTime @default(now())
+
+  @@index([childId, language, createdAt])
+}
+
+/// One finished "Today's lesson": a warm-up, then practice of one sound. The app counts
+/// days in a row from these, in the phone's own time zone.
+model DailyLesson {
+  id        String   @id @default(uuid())
+  childId   String
+  child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  language  Lang
+  sound     String
+  correct   Int
+  total     Int
   createdAt DateTime @default(now())
 
   @@index([childId, language, createdAt])

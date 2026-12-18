@@ -175,3 +175,73 @@ describe('ProgressService sound check', () => {
     });
   });
 });
+
+describe('ProgressService daily lessons', () => {
+  function setup() {
+    const create = jest.fn().mockResolvedValue({ id: 'd1' });
+    const findMany = jest.fn().mockResolvedValue([]);
+    const prisma = {
+      dailyLesson: { create, findMany },
+    } as unknown as PrismaService;
+    const findOwned = jest.fn().mockResolvedValue({ id: 'c1' });
+    const children = { findOwned } as unknown as ChildrenService;
+    return {
+      service: new ProgressService(prisma, children),
+      create,
+      findMany,
+      findOwned,
+    };
+  }
+
+  it('saves a lesson for an owned child, with right tries no more than all tries', async () => {
+    const { service, create, findOwned } = setup();
+    await service.recordDailyLesson('u1', 'c1', {
+      language: Lang.RU,
+      sound: 'р',
+      correct: 14,
+      total: 12,
+    });
+    expect(findOwned).toHaveBeenCalledWith('c1', 'u1');
+    const [[args]] = create.mock.calls as [[{ data: unknown }]];
+    expect(args.data).toEqual({
+      childId: 'c1',
+      language: Lang.RU,
+      sound: 'р',
+      correct: 12,
+      total: 12,
+    });
+  });
+
+  it('lists the lessons of one language, newest first, from the last weeks', async () => {
+    const { service, findMany } = setup();
+    await service.getDailyLessons('u1', 'c1', Lang.EN);
+    const [[args]] = findMany.mock.calls as [
+      [
+        {
+          where: { childId: string; language: Lang; createdAt: { gte: Date } };
+          orderBy: unknown;
+        },
+      ],
+    ];
+    expect(args.where.childId).toBe('c1');
+    expect(args.where.language).toBe(Lang.EN);
+    const days =
+      (Date.now() - args.where.createdAt.gte.getTime()) / (24 * 60 * 60 * 1000);
+    expect(Math.round(days)).toBe(400);
+    expect(args.orderBy).toEqual({ createdAt: 'desc' });
+  });
+
+  it("refuses another parent's child", async () => {
+    const { service, findOwned, create } = setup();
+    findOwned.mockRejectedValue(new Error('not found'));
+    await expect(
+      service.recordDailyLesson('u2', 'c1', {
+        language: Lang.RU,
+        sound: 'р',
+        correct: 1,
+        total: 12,
+      }),
+    ).rejects.toThrow('not found');
+    expect(create).not.toHaveBeenCalled();
+  });
+});
