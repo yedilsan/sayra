@@ -83,11 +83,13 @@ def word_was_heard(statuses: list[str]) -> bool:
     forgiven: silence or a different word must never score 100 %. A sound heard as some
     other sound does not count here, because any word of the same length lines up with
     the expected one sound for sound, and ZIPA nearly always gives the expected sound the
-    1 % the threshold asks for.
+    1 % the threshold asks for. Extra heard sounds count against it, as in the score, so a
+    long run of other sounds that happens to contain a few of the word's does not pass.
     """
     expected = [s for s in statuses if s != "inserted"]
+    inserted = len(statuses) - len(expected)
     heard_right = sum(1 for s in expected if s == "correct")
-    return bool(expected) and 2 * heard_right >= len(expected)
+    return bool(expected) and 2 * heard_right >= len(expected) + inserted
 
 
 def apply_threshold(alignment: list[AlignedPhone], threshold: float) -> list[AlignedPhone]:

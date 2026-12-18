@@ -178,3 +178,16 @@ def test_single_sound(ru):
 def test_not_heard_message(ru):
     out = run(ru, "рыба", "")
     assert out["feedback"].startswith("Не получилось расслышать")
+
+
+def test_hard_ch_and_reduced_o_as_ɤ_are_fine(ru):
+    # From a real recording of «хочу»: ZIPA heard /x ɤ ʈ ʂ u/.
+    out = run(ru, "хочу", "xɤʈʂu")
+    assert out["isCorrect"] and out["score"] == 100.0
+
+
+def test_a_long_run_of_other_sounds_is_another_word(ru):
+    # From a real recording: asked «кубики», ZIPA heard /h i t o r ɑ s/.
+    out = run(ru, "кубики", "hitorɑs")
+    assert not out["isCorrect"] and out["score"] < 30
+    assert out["feedback"] == "Похоже, прозвучало другое слово. Скажи «кубики»."

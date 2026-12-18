@@ -334,7 +334,7 @@ The service uses `ZIPA_ERROR_THRESHOLD=0.01` by default, picked this way on the 
 | Flagged sounds that really were wrong | 9.3% | 17.0% |
 | Sentence score vs experts (PCC) | 0.485 | 0.428 |
 
-Mistakes are forgiven this way only when at least half of the word's sounds were heard right
+Mistakes are forgiven this way only when at least half of the word's sounds were heard right (extra heard sounds count against it)
 as decoded. Otherwise the child most likely said another word: nothing is forgiven, and the
 feedback says it sounded like a different word (the table above was measured before this rule).
 
