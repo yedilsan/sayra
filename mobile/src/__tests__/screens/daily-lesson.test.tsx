@@ -29,6 +29,7 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
+jest.mock('@/api/children', () => ({ getChildren: jest.fn(async () => []) }));
 jest.mock('@/api/progress', () => ({
   getSoundLadders: jest.fn(),
   recordSoundLadderRun: jest.fn(),

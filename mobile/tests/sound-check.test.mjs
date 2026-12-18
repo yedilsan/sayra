@@ -7,6 +7,7 @@ import {
   hasSoundNorms,
   normNote,
   soundCheckLevel,
+  specialistHint,
   summarizeSoundCheck,
 } from '../src/content/sound-check.ts';
 import { getSoundPractice, getSoundPractices } from '../src/content/sound-practice.ts';
@@ -88,4 +89,40 @@ test('age notes compare with the age table and stay quiet without one', () => {
     kind: 'stillUsual',
     normAge: 7,
   });
+});
+
+const check = (createdAt, results) => ({
+  createdAt,
+  results: results.map(([sound, correct]) => ({
+    sound,
+    correct,
+    total: 4,
+    level: soundCheckLevel(correct, 4),
+  })),
+});
+
+test('suggests a specialist only when two checks a week apart agree', () => {
+  const first = check('2026-12-01T10:00:00.000Z', [['р', 0], ['с', 1], ['л', 4]]);
+  const second = check('2026-12-09T10:00:00.000Z', [['р', 1], ['с', 4], ['л', 0]]);
+  // р is not clear in both, and most 6-year-olds say it; с got better; л only once.
+  assert.deepEqual(specialistHint('RU', [second, first], 6), {
+    sounds: ['р'],
+    firstAt: first.createdAt,
+    lastAt: second.createdAt,
+  });
+  // A 5-year-old: р is still usual, so no hint.
+  assert.equal(specialistHint('RU', [first, second], 5), null);
+});
+
+test('no specialist hint without a week between checks, an age or an age table', () => {
+  const first = check('2026-12-05T10:00:00.000Z', [['р', 0]]);
+  const second = check('2026-12-09T10:00:00.000Z', [['р', 0]]);
+  assert.equal(specialistHint('RU', [first, second], 7), null);
+  assert.equal(specialistHint('RU', [second], 7), null);
+  const weekLater = check('2026-12-12T10:00:00.000Z', [['р', 0]]);
+  assert.equal(specialistHint('RU', [first, weekLater], undefined), null);
+  // Kazakh has no checked age table yet.
+  assert.equal(specialistHint('KZ', [first, weekLater], 7), null);
+  // The newest check is compared with one a week or more before it.
+  assert.deepEqual(specialistHint('RU', [first, second, weekLater], 7)?.sounds, ['р']);
 });

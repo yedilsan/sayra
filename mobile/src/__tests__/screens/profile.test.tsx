@@ -14,7 +14,11 @@ import type { ProgressSummary, SoundProgress } from '@/types';
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
 jest.mock('@/api/auth', () => ({ logout: jest.fn() }));
 jest.mock('@/api/children', () => ({ getChildren: jest.fn() }));
-jest.mock('@/api/progress', () => ({ getSessions: jest.fn(), getSummary: jest.fn() }));
+jest.mock('@/api/progress', () => ({
+  getSessions: jest.fn(),
+  getSummary: jest.fn(),
+  getSoundChecks: jest.fn(),
+}));
 jest.mock('@/api/users', () => ({ updateMe: jest.fn() }));
 
 function summary(overrides: Partial<ProgressSummary> = {}): ProgressSummary {
@@ -52,10 +56,43 @@ beforeEach(() => {
   ]);
   jest.mocked(progressApi.getSummary).mockResolvedValue(summary());
   jest.mocked(progressApi.getSessions).mockResolvedValue([]);
+  jest.mocked(progressApi.getSoundChecks).mockResolvedValue([]);
   jest.mocked(authApi.logout).mockResolvedValue(undefined as never);
 });
 
 describe('profile screen', () => {
+  it('suggests a speech therapist when two checks a week apart agree, softly', async () => {
+    const result = (sound: string, correct: number) => ({
+      sound,
+      correct,
+      total: 4,
+      level: correct === 0 ? ('notYet' as const) : ('unstable' as const),
+    });
+    jest.mocked(progressApi.getSoundChecks).mockResolvedValue([
+      { id: 'c2', language: 'EN', createdAt: '2026-12-10T10:00:00.000Z', results: [result('s', 1), result('r', 0)] },
+      { id: 'c1', language: 'EN', createdAt: '2026-12-01T10:00:00.000Z', results: [result('s', 0), result('r', 0)] },
+    ]);
+    const user = userEvent.setup();
+    await renderWithQuery(<ProfileScreen />);
+
+    // Aru is 5: most 5-year-olds say s clearly, r usually comes by 6, so only s is named.
+    expect(await screen.findByText('It may be worth seeing a speech therapist')).toBeOnTheScreen();
+    expect(screen.getByText(/two sound checks a week apart, “s” did not come out clearly/)).toBeOnTheScreen();
+    expect(screen.getByText(/This is not a diagnosis/)).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Find a speech therapist' }));
+    expect(router.push).toHaveBeenLastCalledWith('/therapists');
+  });
+
+  it('says nothing about a specialist after a single check', async () => {
+    jest.mocked(progressApi.getSoundChecks).mockResolvedValue([
+      { id: 'c1', language: 'EN', createdAt: '2026-12-10T10:00:00.000Z', results: [{ sound: 's', correct: 0, total: 4, level: 'notYet' }] },
+    ]);
+    await renderWithQuery(<ProfileScreen />);
+    await screen.findByText("Aru's progress");
+    await waitFor(() => expect(progressApi.getSoundChecks).toHaveBeenCalled());
+    expect(screen.queryByText('It may be worth seeing a speech therapist')).toBeNull();
+  });
+
   it('opens the weekly report for a speech therapist', async () => {
     const user = userEvent.setup();
     await renderWithQuery(<ProfileScreen />);

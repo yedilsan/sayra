@@ -275,5 +275,12 @@
     "check": "Sound check: {{level}}, {{correct}} of {{total}}",
     "empty": "No sound data yet. Try the sound check or Today's lesson.",
     "disclaimer": "These are the app's notes from the child's recordings, not a diagnosis. A speech therapist gives the real assessment."
+  },
+  "specialist": {
+    "title": "It may be worth seeing a speech therapist",
+    "body": "In two sound checks a week apart, {{sounds}} did not come out clearly, though most children of this age already say them clearly.",
+    "note": "This is not a diagnosis. A speech therapist can listen and tell you how to help.",
+    "find": "Find a speech therapist",
+    "sound": "“{{sound}}”"
   }
 }

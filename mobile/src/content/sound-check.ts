@@ -122,3 +122,48 @@ export function normNote(
   }
   return childAge < normAge ? { kind: 'stillUsual', normAge } : { kind: 'usuallyClear', normAge };
 }
+
+/** Two checks at least this many days apart have to agree before the app suggests a specialist. */
+export const SPECIALIST_CHECK_GAP_DAYS = 7;
+
+export interface SpecialistHint {
+  /** Sounds that were not clear in both checks although most children of this age say them. */
+  sounds: string[];
+  /** When the earlier and the later check were done (ISO). */
+  firstAt: string;
+  lastAt: string;
+}
+
+/**
+ * "It may be worth seeing a speech therapist": only when the newest check and a check at
+ * least a week before it both found a sound not clear that most children of this age already
+ * say clearly. A soft hint for the parent, never a verdict. Nothing for a language without an
+ * age table (Kazakh, Japanese) or an unknown age.
+ */
+export function specialistHint(
+  lang: Lang,
+  checks: { createdAt: string; results: SoundCheckResult[] }[],
+  childAge: number | undefined,
+): SpecialistHint | null {
+  if (!hasSoundNorms(lang) || childAge === undefined || checks.length < 2) {
+    return null;
+  }
+  const sorted = [...checks].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const last = sorted[0];
+  const gapMs = SPECIALIST_CHECK_GAP_DAYS * 86_400_000;
+  const earlier = sorted.find(
+    (check) => new Date(last.createdAt).getTime() - new Date(check.createdAt).getTime() >= gapMs,
+  );
+  if (!earlier) {
+    return null;
+  }
+  const behind = (result: SoundCheckResult) =>
+    normNote(lang, result, childAge)?.kind === 'usuallyClear';
+  const sounds = last.results
+    .filter(behind)
+    .map((result) => result.sound)
+    .filter((sound) =>
+      earlier.results.some((result) => result.sound === sound && behind(result)),
+    );
+  return sounds.length > 0 ? { sounds, firstAt: earlier.createdAt, lastAt: last.createdAt } : null;
+}
