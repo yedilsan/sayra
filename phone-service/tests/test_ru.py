@@ -212,3 +212,8 @@ def test_s_as_sh_is_kept_even_when_zipa_was_a_little_unsure(ru):
     rows[1] = {"ʃ": 0.5, "s": 0.4}
     out = analyze(ru, FakeDecoder(frames(*rows)), SILENCE, "скучно", error_threshold=0.01)
     assert out.is_correct
+
+
+def test_kazakh_q_in_a_russian_word_is_named(ru):
+    out = run(ru, "пока", "pæqa")
+    assert out["feedback"] == "Хорошая попытка! Звук «к» прозвучал как «қ»."
