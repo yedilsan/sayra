@@ -56,6 +56,26 @@ beforeEach(() => {
 });
 
 describe('profile screen', () => {
+  it('names the usual swap with a sound, with a tip and a warm-up', async () => {
+    jest.mocked(progressApi.getSummary).mockResolvedValue(
+      summary({
+        soundProgress: [
+          { ...sound('r', [3, 10], [1, 4]), heardInstead: [{ heard: 'w', count: 7 }], dropped: 1 },
+          // One swap in 6 tries is not a habit yet.
+          { ...sound('l', [5, 6], [0, 0]), heardInstead: [{ heard: 'j', count: 1 }], dropped: 0 },
+        ],
+      }),
+    );
+    const user = userEvent.setup();
+    await renderWithQuery(<ProfileScreen />);
+
+    expect(await screen.findByText('In 7 of 14 tries “r” sounded like “w”.')).toBeOnTheScreen();
+    expect(screen.getByText(/The lips are doing the work instead of the tongue/)).toBeOnTheScreen();
+    expect(screen.queryByText(/sounded like “y”/)).toBeNull();
+    await user.press(screen.getByRole('button', { name: 'Warm up for this sound' }));
+    expect(router.push).toHaveBeenLastCalledWith('/pronunciation/daily?sound=r');
+  });
+
   it("shows the active child's numbers", async () => {
     await renderWithQuery(<ProfileScreen />);
 

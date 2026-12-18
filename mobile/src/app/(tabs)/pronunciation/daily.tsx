@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -17,7 +17,7 @@ import { colors, kidColors, radii, spacing, type } from '@/theme';
 import { pickLocalized } from '@/utils/localized';
 
 /**
- * "Today's lesson", before the practice: the sound for today, a warm-up for the tongue and
+ * "Today's lesson", before the practice: the sound for today (or the one in `?sound=`), a warm-up for the tongue and
  * lips chosen for that sound, then the practice runs on the child's ladder step (session
  * screen, `daily=1`).
  */
@@ -28,8 +28,12 @@ export default function DailyLessonScreen() {
   const exercises = useExercisesByType('articulation');
   const completeExercise = useCompleteExercise();
 
-  // The parent can pick another sound for today.
-  const [chosenSound, setChosenSound] = useState<string | null>(null);
+  // A sound can come with the link (the "Warm up" button under a usual mistake), and the
+  // parent can pick another sound for today.
+  const params = useLocalSearchParams<{ sound?: string }>();
+  const [chosenSound, setChosenSound] = useState<string | null>(
+    typeof params.sound === 'string' ? params.sound : null,
+  );
   const [choosing, setChoosing] = useState(false);
   // null: the plan; a number: which warm-up exercise is on screen.
   const [warmupAt, setWarmupAt] = useState<number | null>(null);

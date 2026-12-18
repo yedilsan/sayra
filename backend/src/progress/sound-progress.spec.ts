@@ -3,6 +3,7 @@ import {
   computeSoundProgress,
   soundProgressSince,
   soundResults,
+  soundSlips,
 } from './sound-progress';
 
 const NOW = new Date('2026-12-16T12:00:00Z');
@@ -164,12 +165,16 @@ describe('computeSoundProgress', () => {
         language: Lang.EN,
         thisWeek: { attempts: 3, correct: 2 },
         lastWeek: { attempts: 1, correct: 0 },
+        heardInstead: [],
+        dropped: 0,
       },
       {
         sound: 'l',
         language: Lang.EN,
         thisWeek: { attempts: 0, correct: 0 },
         lastWeek: { attempts: 1, correct: 1 },
+        heardInstead: [],
+        dropped: 0,
       },
     ]);
   });
@@ -180,5 +185,85 @@ describe('computeSoundProgress', () => {
 
   it('reads two weeks back', () => {
     expect(soundProgressSince(NOW)).toEqual(daysAgo(14));
+  });
+});
+
+/** A Russian "Sounds" try of с: the с came out as ш (or was left out). */
+function russianS(heard: string | null, status = 'substituted'): string {
+  return JSON.stringify({
+    accuracy: 40,
+    engine: 'zipa',
+    alignment: [
+      { expected: 's', status, heard, expectedIpa: 's', index: 0 },
+      {
+        expected: 'o',
+        status: 'correct',
+        heard: 'o',
+        expectedIpa: 'o',
+        index: 1,
+      },
+      {
+        expected: 'k',
+        status: 'substituted',
+        heard: 't',
+        expectedIpa: 'k',
+        index: 2,
+      },
+    ],
+    target: {
+      sound: 'с',
+      ipa: 's',
+      indices: [0],
+      position: 'start',
+      correct: 0,
+      total: 1,
+    },
+  });
+}
+
+describe('soundSlips', () => {
+  it('reports what was heard instead of the practice sound only', () => {
+    const slips = soundSlips(russianS('ʂ'), Lang.RU);
+    expect([...slips.keys()]).toEqual(['с']);
+    expect([...slips.get('с')!.heard]).toEqual(['ʂ']);
+    expect(slips.get('с')!.dropped).toBe(false);
+  });
+
+  it('notes a left-out sound', () => {
+    const slips = soundSlips(russianS(null, 'deleted'), Lang.RU);
+    expect(slips.get('с')).toEqual({ heard: new Set(), dropped: true });
+  });
+
+  it('gives nothing for a right sound, Whisper results or broken JSON', () => {
+    expect(soundSlips(lionRight, Lang.EN).size).toBe(0);
+    expect(soundSlips(JSON.stringify({ accuracy: 90 }), Lang.RU).size).toBe(0);
+    expect(soundSlips('{', Lang.RU).size).toBe(0);
+    expect(soundSlips(null, Lang.RU).size).toBe(0);
+  });
+});
+
+describe('computeSoundProgress mistakes', () => {
+  it('counts what came out instead, most common first, and left-out sounds', () => {
+    const at = (days: number, aiFeedback: string) => ({
+      aiFeedback,
+      targetLang: Lang.RU,
+      createdAt: daysAgo(days),
+    });
+    const [entry] = computeSoundProgress(
+      [
+        at(1, russianS('ʂ')),
+        at(2, russianS('ʂ')),
+        at(3, russianS('θ')),
+        at(9, russianS('ʂ')),
+        at(10, russianS(null, 'deleted')),
+      ],
+      NOW,
+    );
+    expect(entry.sound).toBe('с');
+    expect(entry.heardInstead).toEqual([
+      { heard: 'ʂ', count: 3 },
+      { heard: 'θ', count: 1 },
+    ]);
+    expect(entry.dropped).toBe(1);
   });
 });

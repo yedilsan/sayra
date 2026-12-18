@@ -181,6 +181,17 @@ export interface SoundProgress {
   thisWeek: SoundWeek;
   /** The 7 days before that. */
   lastWeek: SoundWeek;
+  /** The most common sounds heard instead (IPA), most frequent first, both weeks. */
+  heardInstead?: SoundSlip[];
+  /** Tries, both weeks, where the sound was left out. */
+  dropped?: number;
+}
+
+export interface SoundSlip {
+  /** The sound heard instead, in IPA as the engine wrote it ("w", "ʂ"). */
+  heard: string;
+  /** Tries where it was heard instead. */
+  count: number;
 }
 
 export type ProgressSession =

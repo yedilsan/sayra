@@ -67,6 +67,8 @@ describe('ProgressService.getSummary', () => {
           language: Lang.EN,
           thisWeek: { attempts: 1, correct: 1 },
           lastWeek: { attempts: 0, correct: 0 },
+          heardInstead: [],
+          dropped: 0,
         },
       ],
     });

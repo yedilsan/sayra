@@ -1,11 +1,14 @@
+import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { ProgressBar } from '@/components/ProgressBar';
 import { displayWord, getSoundPractice, getSoundPractices } from '@/content/sound-practice';
 import { KID_COLOR_NAMES, colors, type } from '@/theme';
 import type { Lang, SoundProgress } from '@/types';
+import { cyrillicLabel } from '@/utils/sound-breakdown';
+import { mistakePattern, type MistakePattern } from '@/utils/sound-mistake';
 import { soundProgressRows, type SoundProgressRow } from '@/utils/sound-progress';
 
 interface SoundProgressCardProps {
@@ -42,7 +45,17 @@ export function SoundProgressCard({ progress, lang }: SoundProgressCardProps) {
           })}
         </Text>
       ) : (
-        rows.map((row) => <SoundRow key={row.sound} row={row} lang={lang} />)
+        rows.map((row) => {
+          const entry = progress?.find(
+            (item) => item.sound === row.sound && item.language === lang,
+          );
+          return (
+            <View key={row.sound} style={styles.rowWrap}>
+              <SoundRow row={row} lang={lang} />
+              {entry ? <MistakeNote pattern={mistakePattern(entry)} lang={lang} /> : null}
+            </View>
+          );
+        })
       )}
     </Card>
   );
@@ -101,6 +114,44 @@ function SoundRow({ row, lang }: { row: SoundProgressRow; lang: Lang }) {
   );
 }
 
+/**
+ * The swap that keeps coming up with this sound ("In 7 of 10 tries «с» sounded like «ш»"),
+ * a tip that fits it, and a way into today's lesson with a warm-up for the sound.
+ */
+function MistakeNote({ pattern, lang }: { pattern: MistakePattern | null; lang: Lang }) {
+  const { t } = useTranslation();
+  if (!pattern) {
+    return null;
+  }
+  const sound = getSoundPractice(lang, pattern.sound)?.label ?? pattern.sound;
+  const summary =
+    pattern.heard === null
+      ? t('profile.mistakeDropped', { count: pattern.count, total: pattern.total, sound })
+      : t('profile.mistakeHeard', {
+          count: pattern.count,
+          total: pattern.total,
+          sound,
+          heard: cyrillicLabel(pattern.heard, lang),
+        });
+  const tip = t(`profile.mistakeTips.${pattern.tip}`);
+
+  return (
+    <View style={styles.mistake}>
+      <Text style={styles.mistakeText}>{summary}</Text>
+      <Text style={styles.mistakeTip}>{tip}</Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() =>
+          router.push(`/pronunciation/daily?sound=${encodeURIComponent(pattern.sound)}`)
+        }
+        style={({ pressed }) => [styles.mistakeButton, pressed && styles.mistakeButtonPressed]}
+      >
+        <Text style={styles.mistakeButtonText}>{t('profile.mistakeWarmup')}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     gap: 16,
@@ -119,6 +170,40 @@ const styles = StyleSheet.create({
   empty: {
     ...type.body,
     color: colors.inkMuted,
+  },
+  rowWrap: {
+    gap: 8,
+  },
+  mistake: {
+    marginLeft: 56,
+    padding: 12,
+    gap: 6,
+    borderRadius: 14,
+    backgroundColor: colors.kid.sun.soft,
+  },
+  mistakeText: {
+    ...type.bodyStrong,
+    color: colors.ink,
+  },
+  mistakeTip: {
+    ...type.caption,
+    color: colors.ink,
+  },
+  mistakeButton: {
+    alignSelf: 'flex-start',
+    marginTop: 2,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: colors.white,
+  },
+  mistakeButtonPressed: {
+    opacity: 0.7,
+  },
+  mistakeButtonText: {
+    ...type.caption,
+    color: colors.primary,
+    fontWeight: '600',
   },
   row: {
     flexDirection: 'row',

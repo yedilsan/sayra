@@ -229,6 +229,26 @@
     "soundUp": "+{{change}}% vs last week",
     "soundDown": "−{{change}}% vs last week",
     "soundSame": "same as last week",
-    "soundLastWeek": "last week {{percent}}%"
+    "soundLastWeek": "last week {{percent}}%",
+    "mistakeHeard": "In {{count}} of {{total}} tries “{{sound}}” sounded like “{{heard}}”.",
+    "mistakeDropped": "In {{count}} of {{total}} tries “{{sound}}” was left out.",
+    "mistakeWarmup": "Warm up for this sound",
+    "mistakeTips": {
+      "rToL": "The tongue tip stays low or near the teeth. Lift it to the ridge behind the top teeth and let it buzz like a little motor: “d-d-d” → “drrr”.",
+      "rToW": "The lips are doing the work instead of the tongue. Keep the lips relaxed, lift the tongue tip and curl it back a little.",
+      "rThroat": "The sound comes from the throat, not from the tongue tip. This is common, and a speech therapist usually helps with it, so it’s worth showing them.",
+      "lToW": "The lips are doing the work instead of the tongue. Smile, and press the tongue tip to the top teeth.",
+      "lToY": "The tongue lies flat. Press the tongue tip to the top teeth and hold the sound: “lll”.",
+      "sToSh": "The tongue slides back. Smile, keep the tongue tip behind the bottom teeth, and blow a thin cool stream of air.",
+      "sToTh": "The tongue peeks out between the teeth. Keep the teeth nearly closed and the tongue tip behind the bottom teeth.",
+      "sToT": "The tongue blocks the air. Blow long and smooth, like air out of a balloon: “sssss”.",
+      "shToS": "The tongue stays low. Lift it like a little cup to the roof of the mouth and push the lips forward.",
+      "chToTs": "The sound comes out hard. Lips a little forward, tongue up to the roof of the mouth, soft sound.",
+      "chToSh": "The sound drags out instead of a short click. Say a short “t” and slide straight into “sh”.",
+      "thToF": "The tongue hides behind the teeth. Put the tongue tip lightly between the teeth and blow softly.",
+      "kToK": "The sound comes out as a plain “k”. Make it deeper, further back near the throat.",
+      "dropped": "The sound goes missing in the word. Say the word slowly and stretch this sound a little longer.",
+      "general": "This is the swap that comes up most. Practise the sound on its own first, then in syllables, then in words."
+    }
   }
 }
