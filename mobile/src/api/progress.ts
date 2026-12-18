@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { SoundCheckResult } from '@/content/sound-check';
 import type { Lang, ProgressSession, ProgressSummary } from '@/types';
 
 export async function getSummary(childId: string): Promise<ProgressSummary> {
@@ -46,5 +47,31 @@ export async function recordSoundLadderRun(
   run: SoundLadderRun,
 ): Promise<SoundLadderResult> {
   const { data } = await api.post<SoundLadderResult>(`/progress/${childId}/sound-ladder`, run);
+  return data;
+}
+
+export interface SoundCheck {
+  id: string;
+  language: Lang;
+  results: SoundCheckResult[];
+  createdAt: string;
+}
+
+export async function getSoundChecks(childId: string, language: Lang): Promise<SoundCheck[]> {
+  const { data } = await api.get<SoundCheck[]>(`/progress/${childId}/sound-checks`, {
+    params: { language },
+  });
+  return data;
+}
+
+export async function recordSoundCheck(
+  childId: string,
+  language: Lang,
+  results: Pick<SoundCheckResult, 'sound' | 'correct' | 'total'>[],
+): Promise<SoundCheck> {
+  const { data } = await api.post<SoundCheck>(`/progress/${childId}/sound-checks`, {
+    language,
+    results: results.map(({ sound, correct, total }) => ({ sound, correct, total })),
+  });
   return data;
 }

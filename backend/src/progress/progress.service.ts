@@ -2,11 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { Lang } from '@prisma/client';
 import { ChildrenService } from '../children/children.service';
 import { PrismaService } from '../prisma/prisma.service';
+import type { SoundCheckDto } from './dto/sound-check.dto';
 import type { SoundLadderRunDto } from './dto/sound-ladder-run.dto';
+import { soundCheckLevel } from './sound-check';
 import { applyLadderRun } from './sound-ladder';
 import { computeSoundProgress, soundProgressSince } from './sound-progress';
 
 const SESSIONS_LIMIT = 50;
+const SOUND_CHECKS_LIMIT = 10;
 
 @Injectable()
 export class ProgressService {
@@ -129,5 +132,37 @@ export class ProgressService {
       update: { step: next.step, streak: next.streak },
     });
     return { sound: run.sound, ...next };
+  }
+
+  /** Saves one sound check; the server gives each sound its level. */
+  async recordSoundCheck(
+    userId: string,
+    childId: string,
+    check: SoundCheckDto,
+  ) {
+    await this.childrenService.findOwned(childId, userId);
+    // One line per sound: a sound sent twice keeps its last counts.
+    const bySound = new Map(check.results.map((entry) => [entry.sound, entry]));
+    const results = [...bySound.values()].map(({ sound, correct, total }) => ({
+      sound,
+      correct: Math.min(correct, total),
+      total,
+      level: soundCheckLevel(correct, total),
+    }));
+    return this.prisma.soundCheck.create({
+      data: { childId, language: check.language, results },
+      select: { id: true, language: true, results: true, createdAt: true },
+    });
+  }
+
+  /** The child's latest sound checks in one language, newest first. */
+  async getSoundChecks(userId: string, childId: string, language: Lang) {
+    await this.childrenService.findOwned(childId, userId);
+    return this.prisma.soundCheck.findMany({
+      where: { childId, language },
+      select: { id: true, language: true, results: true, createdAt: true },
+      orderBy: { createdAt: 'desc' },
+      take: SOUND_CHECKS_LIMIT,
+    });
   }
 }

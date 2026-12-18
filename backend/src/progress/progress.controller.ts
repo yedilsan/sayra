@@ -13,6 +13,7 @@ import { ApiBearerAuth } from '@nestjs/swagger';
 import type { JwtPayload } from '../auth/types/jwt-payload.type';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { SoundCheckDto } from './dto/sound-check.dto';
 import { SoundLadderRunDto } from './dto/sound-ladder-run.dto';
 import { ProgressService } from './progress.service';
 
@@ -54,5 +55,23 @@ export class ProgressController {
     @CurrentUser() user: JwtPayload,
   ) {
     return this.progressService.recordSoundLadderRun(user.userId, childId, run);
+  }
+
+  @Get(':childId/sound-checks')
+  getSoundChecks(
+    @Param('childId') childId: string,
+    @Query('language', new ParseEnumPipe(Lang)) language: Lang,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.progressService.getSoundChecks(user.userId, childId, language);
+  }
+
+  @Post(':childId/sound-checks')
+  recordSoundCheck(
+    @Param('childId') childId: string,
+    @Body() check: SoundCheckDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.progressService.recordSoundCheck(user.userId, childId, check);
   }
 }
