@@ -61,6 +61,9 @@ class Tables:
     # (с said as ш, р as л). Such a swap is reported unless ZIPA was really torn, even
     # when the error threshold would forgive other mistakes (see confidence.py).
     confusions: dict[str, set[str]] = field(default_factory=dict)
+    # Expected vowels whose swap for another vowel (стол said as стул) is treated like
+    # a confusion: any heard vowel outside accept[vowel] counts.
+    strict_vowels: set[str] = field(default_factory=set)
 
 
 def base_of(phone: str) -> str:
@@ -219,7 +222,13 @@ class TableLanguage(Language):
 
         segs = merge_tokens(list(heard))
         heard_bases = {seg.base for seg in segs}
-        return bool(heard_bases & self.tables.confusions.get(base_of(expected), set()))
+        base = base_of(expected)
+        if heard_bases & self.tables.confusions.get(base, set()):
+            return True
+        if base in self.tables.strict_vowels:
+            accepted = self.tables.accept.get(base, {base})
+            return any(h in VOWEL_SYMBOLS and h not in accepted for h in heard_bases)
+        return False
 
     def two_symbol_forms(self, phone: str) -> set[tuple[str, str]]:
         forms = set(self.tables.two_symbol.get(base_of(phone), set()))

@@ -98,6 +98,8 @@ TABLES = Tables(
         "q": {"k", "t"}, "ʁ": {"g", "ɡ", "d"}, "ŋ": {"n"},
         "k": {"t"}, "g": {"d"},
     },
+    # Kazakh vowels are not reduced: one said as another (бал as бол) changes the word
+    strict_vowels=VOWELS,
     sounds={
         "р": ["r"], "л": ["l"], "ш": ["ʃ"], "ж": ["ʒ"], "с": ["s"], "з": ["z"],
         "қ": ["q"], "ғ": ["ʁ"], "ң": ["ŋ"], "к": ["k"], "г": ["g"], "х": ["χ"],

@@ -90,6 +90,8 @@ TABLES = Tables(
         "l": {"j", "w", "ʋ", "v", "r", "ɾ"},
         "k": {"t", "q"}, "g": {"d"},
     },
+    # a stressed vowel said as another one (стол as стул) changes the word
+    strict_vowels={"a", "o", "u", "ɨ", "i", "e", "ɛ"},
     sounds={
         "р": ["r"], "рь": ["rʲ"], "л": ["l"], "ль": ["lʲ"], "с": ["s"], "сь": ["sʲ"],
         "з": ["z"], "зь": ["zʲ"], "ц": ["ts"], "ш": ["ʂ"], "ж": ["ʐ"], "ч": ["tɕ"],

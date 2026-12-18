@@ -172,3 +172,13 @@ def test_a_short_different_word_scores_low(kk):
                      error_threshold=0.01)
     assert result.score < 30  # no star in the app
     assert result.feedback == "Басқа сөз естілген сияқты. «мысық» деп айтып көр."
+
+
+def test_vowel_swap_is_kept(kk):
+    # қоян said as қойон: a Kazakh vowel is not reduced, so ɑ heard as o is a mistake
+    # even when ZIPA gave ɑ a little probability.
+    from test_confidence import FakeDecoder, frames
+
+    rows = [{}, {"q": 0.9}, {"o": 0.9}, {"j": 0.9}, {"o": 0.85, "ɑ": 0.1}, {"n": 0.9}, {}]
+    out = analyze(kk, FakeDecoder(frames(*rows)), SILENCE, "қоян", error_threshold=0.01)
+    assert [e["heard"] for e in out.errors] == ["o"]

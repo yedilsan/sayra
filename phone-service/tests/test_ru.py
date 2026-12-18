@@ -217,3 +217,23 @@ def test_s_as_sh_is_kept_even_when_zipa_was_a_little_unsure(ru):
 def test_kazakh_q_in_a_russian_word_is_named(ru):
     out = run(ru, "пока", "pæqa")
     assert out["feedback"] == "Хорошая попытка! Звук «к» прозвучал как «қ»."
+
+
+def test_stressed_vowel_swap_is_kept(ru):
+    # «стол» said as «стул» (real log: heard /s t u l/, scored 100). A stressed vowel
+    # said as another one changes the word, so a little doubt does not forgive it.
+    from test_confidence import FakeDecoder, frames
+
+    rows = [{}, {"s": 0.9}, {"t": 0.9}, {"u": 0.85, "o": 0.1}, {"l": 0.9}, {}]
+    out = analyze(ru, FakeDecoder(frames(*rows)), SILENCE, "стол", error_threshold=0.01)
+    assert [e["heard"] for e in out.errors] == ["u"]
+    assert out.feedback.startswith("Хорошая попытка! Звук «о» прозвучал как «у»")
+    # Really torn (о 40 %): forgiven.
+    rows[3] = {"u": 0.5, "o": 0.4}
+    out = analyze(ru, FakeDecoder(frames(*rows)), SILENCE, "стол", error_threshold=0.01)
+    assert out.is_correct
+
+
+def test_unstressed_vowel_stays_loose(ru):
+    # молоко̀: the unstressed о is still fine as а.
+    assert run(ru, "молоко", "malako")["isCorrect"]

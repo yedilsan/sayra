@@ -338,7 +338,9 @@ Mistakes are forgiven this way only when at least half of the word's sounds were
 as decoded. Otherwise the child most likely said another word: nothing is forgiven, and the
 feedback says it sounded like a different word (the table above was measured before this rule). For Russian and Kazakh,
 typical speech-therapy swaps (с as ш, р as л, қ as к...; `confusions` in `ru.py`, `kk.py`) are
-forgiven only when ZIPA gave the expected sound at least 30 %.
+forgiven only when ZIPA gave the expected sound at least 30 %. The same holds for a vowel
+said as another one (стол as стул): Russian stressed vowels and all Kazakh vowels (`strict_vowels`);
+unstressed Russian vowels stay loose.
 
 Most flagged sounds are still not real mistakes, so the app should word per-sound feedback
 softly ("let's practise /ɹ/ again"), not as a verdict. To use another value:
