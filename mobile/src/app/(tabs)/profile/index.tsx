@@ -136,6 +136,20 @@ export default function ProfileScreen() {
               {showSounds ? (
                 <SoundProgressCard progress={summary?.soundProgress} lang={practiceLang} />
               ) : null}
+
+              <Pressable
+                onPress={() => router.push('/report')}
+                accessibilityRole="button"
+                accessibilityLabel={t('report.open')}
+                style={({ pressed }) => [styles.reportCard, pressed && styles.pressed]}
+              >
+                <Icon name="mail" size={22} color={colors.primary} />
+                <View style={styles.childText}>
+                  <Text style={styles.childName}>{t('report.open')}</Text>
+                  <Text style={styles.childMeta}>{t('report.openHint')}</Text>
+                </View>
+                <Icon name="chevron-right" size={20} color={colors.inkFaint} />
+              </Pressable>
             </>
           )}
         </View>
@@ -240,6 +254,16 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  reportCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 16,
+    borderRadius: radii.lg,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
   content: {
     flexGrow: 1,
     paddingHorizontal: spacing.screenX,

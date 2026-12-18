@@ -310,6 +310,14 @@ this sound" opens today's lesson on that sound (`/pronunciation/daily?sound=…`
 entry of `soundProgress` in `GET /progress/:childId`, from the per-sound results of ZIPA (English,
 Russian, Kazakh). The rules and tips are in `mobile/src/utils/sound-mistake.ts`. No migration.
 
+**Weekly report.** "Report for a speech therapist" in the profile opens a report for the active
+child over the last 7 days: "Today's lessons" done, and per sound the ladder step, how often it
+came out right this week and the week before, the usual swap and the last sound check. "Send the
+report" shares it as plain text (WhatsApp, Telegram, mail…) through the phone's share sheet, with a
+note that these are the app's notes, not a diagnosis. It is built on the phone from data the app
+already loads (`mobile/src/utils/parent-report.ts`); no backend change. Recordings are not part of
+it yet.
+
 #### Russian and Kazakh
 
 Every word the app uses (AAC cards, "Words" and "Picture" lists) is in a word list:

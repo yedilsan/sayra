@@ -250,5 +250,30 @@
       "dropped": "単語の中で音が抜けています。ゆっくり言って、この音を少し長くのばします。",
       "general": "いちばんよく出る入れ替わりです。まず音だけ、次に音節、それから単語で練習します。"
     }
+  },
+  "report": {
+    "open": "言語聴覚士向けレポート",
+    "openHint": "音ごとの1週間のまとめ。読んだり送ったりできます。",
+    "title": "週間レポート",
+    "subtitle": "保護者と言語聴覚士のために：できていることと練習したいこと。",
+    "share": "レポートを送る",
+    "close": "閉じる",
+    "textTitle": "Say Ra 発音レポート：{{name}}",
+    "textTitleAge": "Say Ra 発音レポート：{{name}}（{{age}}歳）",
+    "period": "{{from}} – {{to}}",
+    "lessons": "今週の今日のレッスン：{{count}}回、{{total}}回中{{correct}}回正解。",
+    "lessonsNone": "今週は今日のレッスンがありませんでした。",
+    "lastCheck": "最後の音チェック：{{date}}。",
+    "soundTitle": "音「{{sound}}」",
+    "step": "ステップ {{step}}/{{steps}}：{{name}}",
+    "stepMastered": "この音はマスターしました",
+    "week": "今週 {{total}}回中{{correct}}回正解（{{percent}}%）",
+    "weekWithBefore": "今週 {{total}}回中{{correct}}回正解（{{percent}}%）、先週 {{before}}%",
+    "weekNone": "今週は練習なし、先週 {{before}}%",
+    "mistakeHeard": "よくある入れ替わり：{{total}}回中{{count}}回、「{{sound}}」が「{{heard}}」のように聞こえました",
+    "mistakeDropped": "よくある間違い：{{total}}回中{{count}}回、「{{sound}}」が抜けていました",
+    "check": "音チェック：{{level}}、{{total}}回中{{correct}}回",
+    "empty": "まだ音のデータがありません。音チェックか今日のレッスンをしてみましょう。",
+    "disclaimer": "これは子どもの録音からのアプリの観察で、診断ではありません。正確な評価は言語聴覚士が行います。"
   }
 }

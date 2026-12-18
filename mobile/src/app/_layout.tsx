@@ -107,6 +107,9 @@ function RootNavigator() {
       <Stack.Protected guard={gate.status !== 'unauthed'}>
         <Stack.Screen name="children/new" options={{ presentation: 'modal' }} />
       </Stack.Protected>
+      <Stack.Protected guard={gate.status === 'ready'}>
+        <Stack.Screen name="report" />
+      </Stack.Protected>
     </Stack>
   );
 }
