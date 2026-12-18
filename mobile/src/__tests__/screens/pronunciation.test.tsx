@@ -1,7 +1,8 @@
-import { act, screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { requestRecordingPermissionsAsync, setAudioModeAsync } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import * as progressApi from '@/api/progress';
 import * as pronunciationApi from '@/api/pronunciation';
 import PronunciationTypesScreen from '@/app/(tabs)/pronunciation';
 import PronunciationSessionScreen from '@/app/(tabs)/pronunciation/session';
@@ -27,6 +28,10 @@ jest.mock('expo-audio', () => ({
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({})),
+}));
+jest.mock('@/api/progress', () => ({
+  getSoundLadders: jest.fn(),
+  recordSoundLadderRun: jest.fn(),
 }));
 jest.mock('@/api/pronunciation', () => ({
   analyzePronunciation: jest.fn(),
@@ -54,6 +59,17 @@ function apiError(code: string) {
 
 type User = ReturnType<typeof userEvent.setup>;
 
+/** Opens a session and waits until the child's place on the sound's ladder is known. */
+async function renderSession() {
+  await renderWithQuery(<PronunciationSessionScreen />);
+  await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeOnTheScreen());
+}
+
+/** A 404 from a server that has no ladder yet. */
+function notFound() {
+  return Object.assign(new Error('Not found'), { isAxiosError: true, response: { status: 404, data: {} } });
+}
+
 /** One full try: start recording, stop, wait for the result. */
 async function recordOnce(user: User) {
   await user.press(screen.getByRole('button', { name: 'tap to record' }));
@@ -70,6 +86,10 @@ beforeEach(() => {
   jest.mocked(requestRecordingPermissionsAsync).mockResolvedValue({ granted: true } as never);
   jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'sounds', sound: 'r' });
   jest.mocked(pronunciationApi.analyzePronunciation).mockResolvedValue(sessionWith({}));
+  jest.mocked(progressApi.getSoundLadders).mockResolvedValue([]);
+  jest
+    .mocked(progressApi.recordSoundLadderRun)
+    .mockResolvedValue({ sound: 'r', step: 0, streak: 1, move: 'stay', passed: true });
 });
 
 describe('pronunciation types screen', () => {
@@ -103,6 +123,10 @@ describe('pronunciation types screen', () => {
 
 describe('sound picker', () => {
   it('lists the English sounds with example words and opens the chosen one', async () => {
+    jest.mocked(progressApi.getSoundLadders).mockResolvedValue([
+      { sound: 'r', step: 2, streak: 1 },
+      { sound: 'sh', step: 4, streak: 0 },
+    ]);
     const user = userEvent.setup();
     await renderWithQuery(<SoundsScreen />);
 
@@ -110,7 +134,11 @@ describe('sound picker', () => {
     for (const sound of ['r', 'sh', 'l', 's', 'th']) {
       expect(screen.getByRole('button', { name: sound })).toBeOnTheScreen();
     }
-    expect(screen.getByText('ra · rabbit · car')).toBeOnTheScreen();
+    // Where the child is on each sound's ladder: r on step 3, sh mastered, the rest new.
+    expect(await screen.findByText('ra · rabbit · car\nStep 3 of 4')).toBeOnTheScreen();
+    expect(screen.getByText('sha · shoe · fish\nMastered')).toBeOnTheScreen();
+    expect(screen.getByText('la · lion · ball\nStep 1 of 4')).toBeOnTheScreen();
+    expect(progressApi.getSoundLadders).toHaveBeenCalledWith('child-1', 'EN');
 
     await user.press(screen.getByRole('button', { name: 'sh' }));
     expect(router.push).toHaveBeenCalledWith('/pronunciation/session?type=sounds&sound=sh');
@@ -118,13 +146,15 @@ describe('sound picker', () => {
 
   it('lists the Russian sounds without stress marks and opens the chosen one', async () => {
     signIn('RU');
+    // An older server without the ladder: the tiles just show their examples.
+    jest.mocked(progressApi.getSoundLadders).mockRejectedValue(notFound());
     const user = userEvent.setup();
     await renderWithQuery(<SoundsScreen />);
 
     for (const sound of ['р', 'л', 'с', 'ш', 'ч']) {
       expect(screen.getByRole('button', { name: sound })).toBeOnTheScreen();
     }
-    expect(screen.getByText('ра · рыба · топор')).toBeOnTheScreen();
+    expect(await screen.findByText('ра · рыба · топор')).toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: 'ш' }));
     expect(router.push).toHaveBeenCalledWith(
@@ -136,11 +166,13 @@ describe('sound picker', () => {
 describe('pronunciation session', () => {
   it('records a try, sends it for checking and shows the result', async () => {
     const user = userEvent.setup();
-    await renderWithQuery(<PronunciationSessionScreen />);
+    await renderSession();
 
     expect(screen.getByText('Sounds · r')).toBeOnTheScreen();
+    expect(screen.getByText('Step 1 of 4')).toBeOnTheScreen();
     expect(screen.getByText('Syllables')).toBeOnTheScreen();
     expect(screen.getByText('ra')).toBeOnTheScreen();
+    expect(progressApi.getSoundLadders).toHaveBeenCalledWith('child-1', 'EN');
 
     await user.press(screen.getByRole('button', { name: 'tap to record' }));
     expect(setAudioModeAsync).toHaveBeenCalledWith({ playsInSilentMode: true, allowsRecording: true });
@@ -173,7 +205,7 @@ describe('pronunciation session', () => {
       .mocked(pronunciationApi.analyzePronunciation)
       .mockResolvedValue(sessionWith({ accuracy: 55, isCorrect: false }));
     const user = userEvent.setup();
-    await renderWithQuery(<PronunciationSessionScreen />);
+    await renderSession();
 
     await recordOnce(user);
 
@@ -190,7 +222,7 @@ describe('pronunciation session', () => {
       .mocked(pronunciationApi.analyzePronunciation)
       .mockResolvedValue(sessionWith({ accuracy: 70, isCorrect: true }));
     const user = userEvent.setup();
-    await renderWithQuery(<PronunciationSessionScreen />);
+    await renderSession();
 
     await recordOnce(user);
 
@@ -200,7 +232,7 @@ describe('pronunciation session', () => {
   it('asks for the microphone and does not record without it', async () => {
     jest.mocked(requestRecordingPermissionsAsync).mockResolvedValue({ granted: false } as never);
     const user = userEvent.setup();
-    await renderWithQuery(<PronunciationSessionScreen />);
+    await renderSession();
 
     await user.press(screen.getByRole('button', { name: 'tap to record' }));
 
@@ -216,7 +248,7 @@ describe('pronunciation session', () => {
   ])('explains a %s answer from the server and lets the child try again', async (code, message) => {
     jest.mocked(pronunciationApi.analyzePronunciation).mockRejectedValue(apiError(code));
     const user = userEvent.setup();
-    await renderWithQuery(<PronunciationSessionScreen />);
+    await renderSession();
 
     await user.press(screen.getByRole('button', { name: 'tap to record' }));
     await user.press(await screen.findByRole('button', { name: 'listening... tap to stop' }));
@@ -228,7 +260,7 @@ describe('pronunciation session', () => {
   it('does not send anything when no child is picked', async () => {
     useChildStore.setState({ activeChildId: null });
     const user = userEvent.setup();
-    await renderWithQuery(<PronunciationSessionScreen />);
+    await renderSession();
 
     await user.press(screen.getByRole('button', { name: 'tap to record' }));
     await user.press(await screen.findByRole('button', { name: 'listening... tap to stop' }));
@@ -237,64 +269,136 @@ describe('pronunciation session', () => {
     expect(pronunciationApi.analyzePronunciation).not.toHaveBeenCalled();
   });
 
-  it('goes through syllables and words of one sound and sums it up at the end', async () => {
-    // r: 3 syllables, 2 words starting with r, one with r in the middle, one ending in r.
-    const expected = [
-      ['Syllables', 'ra', true],
-      ['Syllables', 'ro', true],
-      ['Syllables', 'ru', false],
-      ['At the start of a word', 'rabbit', true],
-      ['At the start of a word', 'rain', true],
-      ['In the middle of a word', 'carrot', false],
-      ['At the end of a word', 'car', true],
+  it('runs 6 tries on the child\'s ladder step and saves the run', async () => {
+    // r on step 3 of 4 (in the middle of a word): 3 words, each said twice.
+    jest.mocked(progressApi.getSoundLadders).mockResolvedValue([{ sound: 'r', step: 2, streak: 0 }]);
+    jest
+      .mocked(progressApi.recordSoundLadderRun)
+      .mockResolvedValue({ sound: 'r', step: 2, streak: 1, move: 'stay', passed: true });
+    const tries = [
+      ['carrot', true],
+      ['parrot', true],
+      ['zebra', false],
+      ['carrot', true],
+      ['parrot', true],
+      ['zebra', true],
     ] as const;
     const user = userEvent.setup();
-    await renderWithQuery(<PronunciationSessionScreen />);
+    await renderSession();
 
-    for (const [index, [step, word, isCorrect]] of expected.entries()) {
-      expect(screen.getByText(step)).toBeOnTheScreen();
+    expect(screen.getByText('Step 3 of 4')).toBeOnTheScreen();
+    for (const [index, [word, isCorrect]] of tries.entries()) {
+      expect(screen.getByText('In the middle of a word')).toBeOnTheScreen();
       expect(screen.getByText(word)).toBeOnTheScreen();
+      expect(screen.getByRole('progressbar')).toHaveAccessibilityValue({ min: 0, max: 6, now: index });
       jest
         .mocked(pronunciationApi.analyzePronunciation)
         .mockResolvedValueOnce(sessionWith({ accuracy: isCorrect ? 95 : 40, isCorrect }, word));
-
       await recordOnce(user);
-
-      const isLast = index === expected.length - 1;
+      const isLast = index === tries.length - 1;
       await user.press(screen.getByRole('button', { name: isLast ? 'Finish' : 'Next' }));
     }
 
     expect(screen.getByText('You did it!')).toBeOnTheScreen();
-    expect(screen.getByText('The "r" sound was clear in 5 of 7.')).toBeOnTheScreen();
-    expect(screen.getByLabelText('2/3')).toBeOnTheScreen();
-    const sentWords = jest
-      .mocked(pronunciationApi.analyzePronunciation)
-      .mock.calls.map(([payload]) => payload.targetWord);
-    expect(sentWords).toEqual(expected.map(([, word]) => word));
+    expect(screen.getByText('The "r" sound was clear in 5 of 6.')).toBeOnTheScreen();
+    expect(
+      await screen.findByText('5 of 6 or better! One more run like this and you move up.'),
+    ).toBeOnTheScreen();
+    expect(progressApi.recordSoundLadderRun).toHaveBeenCalledWith('child-1', {
+      language: 'EN',
+      sound: 'r',
+      step: 2,
+      correct: 5,
+      total: 6,
+      steps: 4,
+    });
 
     await user.press(screen.getByRole('button', { name: 'Another sound' }));
     expect(router.back).toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ step: 1, move: 'up', passed: true }, 'New step: At the start of a word.', 'rabbit'],
+    [{ step: 4, move: 'up', passed: true }, 'The "r" sound is mastered! Come back now and then to keep it.', 'ra'],
+    [{ step: 0, move: 'down', passed: false }, "Let's go one step back, where it's easier: Syllables.", 'ra'],
+    [
+      { step: 0, move: 'stay', passed: false },
+      "Let's practise this step some more. 5 of 6 twice in a row moves you up.",
+      'ra',
+    ],
+  ] as const)('says where the ladder went (%o) and goes on from there', async (moved, message, nextWord) => {
+    jest.mocked(progressApi.recordSoundLadderRun).mockResolvedValue({ sound: 'r', streak: 0, ...moved });
+    const user = userEvent.setup();
+    await renderSession();
+
+    for (let index = 0; index < 6; index += 1) {
+      await recordOnce(user);
+      await user.press(screen.getByRole('button', { name: index === 5 ? 'Finish' : 'Next' }));
+    }
+    expect(await screen.findByText(message)).toBeOnTheScreen();
 
     await user.press(screen.getByRole('button', { name: 'Again' }));
-    expect(screen.getByText('ra')).toBeOnTheScreen();
     expect(screen.queryByText('You did it!')).not.toBeOnTheScreen();
+    expect(screen.getByText(nextWord)).toBeOnTheScreen();
+  });
+
+  it('gives a mastered sound a review of every step', async () => {
+    jest.mocked(progressApi.getSoundLadders).mockResolvedValue([{ sound: 'r', step: 4, streak: 0 }]);
+    jest
+      .mocked(progressApi.recordSoundLadderRun)
+      .mockResolvedValue({ sound: 'r', step: 4, streak: 0, move: 'stay', passed: true });
+    const user = userEvent.setup();
+    await renderSession();
+
+    expect(screen.getByText('Review')).toBeOnTheScreen();
+    for (let index = 0; index < 8; index += 1) {
+      await recordOnce(user);
+      await user.press(screen.getByRole('button', { name: index === 7 ? 'Finish' : 'Next' }));
+    }
+    const sent = jest
+      .mocked(pronunciationApi.analyzePronunciation)
+      .mock.calls.map(([payload]) => payload.targetWord);
+    expect(sent).toEqual(['ra', 'ro', 'rabbit', 'rain', 'carrot', 'parrot', 'car', 'star']);
+    expect(await screen.findByText('Still clear. Nice work!')).toBeOnTheScreen();
+    expect(progressApi.recordSoundLadderRun).toHaveBeenCalledWith(
+      'child-1',
+      expect.objectContaining({ step: 4, correct: 8, total: 8, steps: 4 }),
+    );
+  });
+
+  it('starts at the first step and still sums up when the server has no ladder', async () => {
+    jest.mocked(progressApi.getSoundLadders).mockRejectedValue(notFound());
+    jest.mocked(progressApi.recordSoundLadderRun).mockRejectedValue(notFound());
+    const user = userEvent.setup();
+    await renderSession();
+
+    expect(screen.getByText('Step 1 of 4')).toBeOnTheScreen();
+    expect(screen.getByText('ra')).toBeOnTheScreen();
+    for (let index = 0; index < 6; index += 1) {
+      await recordOnce(user);
+      await user.press(screen.getByRole('button', { name: index === 5 ? 'Finish' : 'Next' }));
+    }
+    expect(screen.getByText('The "r" sound was clear in 6 of 6.')).toBeOnTheScreen();
+    await act(async () => {});
+    expect(screen.queryByText(/step/i)).not.toBeOnTheScreen();
   });
 
   it('shows Russian words without the stress mark but sends it for checking', async () => {
     signIn('RU');
     jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'sounds', sound: 'р' });
+    // Russian has closed syllables ("ар") as step 2, so words at the start are step 3 of 5.
+    jest.mocked(progressApi.getSoundLadders).mockResolvedValue([{ sound: 'р', step: 2, streak: 0 }]);
     const user = userEvent.setup();
-    await renderWithQuery(<PronunciationSessionScreen />);
+    await renderSession();
 
     expect(screen.getByText('Sounds · р')).toBeOnTheScreen();
-    for (const syllable of ['ра', 'ро', 'ру']) {
-      expect(screen.getByText(syllable)).toBeOnTheScreen();
+    expect(screen.getByText('Step 3 of 5')).toBeOnTheScreen();
+    expect(screen.getByText('At the start of a word')).toBeOnTheScreen();
+    for (const word of ['рыба', 'рука', 'рак']) {
+      expect(screen.getByText(word)).toBeOnTheScreen();
       await recordOnce(user);
       await user.press(screen.getByRole('button', { name: 'Next' }));
     }
-    expect(screen.getByText('At the start of a word')).toBeOnTheScreen();
-    expect(screen.getByText('рыба')).toBeOnTheScreen();
-    await recordOnce(user);
 
     const sent = jest.mocked(pronunciationApi.analyzePronunciation).mock.calls.map(([payload]) => [
       payload.targetWord,
@@ -302,10 +406,9 @@ describe('pronunciation session', () => {
       payload.targetSound,
     ]);
     expect(sent).toEqual([
-      ['ра', 'RU', 'р'],
-      ['ро', 'RU', 'р'],
-      ['ру', 'RU', 'р'],
       ['ры\u0301ба', 'RU', 'р'],
+      ['рука\u0301', 'RU', 'р'],
+      ['рак', 'RU', 'р'],
     ]);
   });
 
@@ -316,7 +419,7 @@ describe('pronunciation session', () => {
       { word: 'water', imageUrl: 'https://img.test/water.png' },
     ]);
     const user = userEvent.setup();
-    await renderWithQuery(<PronunciationSessionScreen />);
+    await renderSession();
 
     expect(await screen.findByText('apple')).toBeOnTheScreen();
     expect(screen.getByText('Words')).toBeOnTheScreen();
@@ -348,7 +451,7 @@ describe('pronunciation session', () => {
       .mocked(pronunciationApi.getPronunciationWords)
       .mockResolvedValue(words.map(([word]) => ({ word, imageUrl: '' })));
     const user = userEvent.setup();
-    await renderWithQuery(<PronunciationSessionScreen />);
+    await renderSession();
     expect(await screen.findByText('apple')).toBeOnTheScreen();
 
     for (const [index, [word, accuracy, isCorrect]] of words.entries()) {
@@ -385,7 +488,7 @@ describe('pronunciation session', () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'words' });
     jest.mocked(pronunciationApi.getPronunciationWords).mockResolvedValue([{ word: 'apple', imageUrl: '' }]);
     const user = userEvent.setup();
-    await renderWithQuery(<PronunciationSessionScreen />);
+    await renderSession();
     expect(await screen.findByText('apple')).toBeOnTheScreen();
 
     jest
@@ -404,7 +507,7 @@ describe('pronunciation session', () => {
   it('ends the picture practice after the last picture too', async () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'picture' });
     const user = userEvent.setup();
-    await renderWithQuery(<PronunciationSessionScreen />);
+    await renderSession();
     await act(async () => {});
 
     const pictures = getPronunciationItems('picture', 'EN');
@@ -422,7 +525,7 @@ describe('pronunciation session', () => {
   it('falls back to the built-in words when the server has none', async () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'words' });
     jest.mocked(pronunciationApi.getPronunciationWords).mockResolvedValue([]);
-    await renderWithQuery(<PronunciationSessionScreen />);
+    await renderSession();
 
     const [firstBuiltIn] = getPronunciationItems('words', 'EN');
     expect(await screen.findByText(firstBuiltIn.word)).toBeOnTheScreen();
@@ -430,7 +533,7 @@ describe('pronunciation session', () => {
 
   it('asks "what is this?" for the picture practice', async () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'picture' });
-    await renderWithQuery(<PronunciationSessionScreen />);
+    await renderSession();
     await act(async () => {});
 
     expect(screen.getByText('what is this?')).toBeOnTheScreen();

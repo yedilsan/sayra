@@ -1,8 +1,19 @@
-import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseEnumPipe,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { Lang } from '@prisma/client';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import type { JwtPayload } from '../auth/types/jwt-payload.type';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { SoundLadderRunDto } from './dto/sound-ladder-run.dto';
 import { ProgressService } from './progress.service';
 
 @ApiBearerAuth()
@@ -25,5 +36,23 @@ export class ProgressController {
     @CurrentUser() user: JwtPayload,
   ) {
     return this.progressService.getSessions(user.userId, childId);
+  }
+
+  @Get(':childId/sound-ladder')
+  getSoundLadders(
+    @Param('childId') childId: string,
+    @Query('language', new ParseEnumPipe(Lang)) language: Lang,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.progressService.getSoundLadders(user.userId, childId, language);
+  }
+
+  @Post(':childId/sound-ladder')
+  recordSoundLadderRun(
+    @Param('childId') childId: string,
+    @Body() run: SoundLadderRunDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.progressService.recordSoundLadderRun(user.userId, childId, run);
   }
 }

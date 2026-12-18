@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  buildRunItems,
   displayWord,
   getSoundPractice,
   getSoundPractices,
@@ -10,7 +11,7 @@ import {
 } from '../src/content/sound-practice.ts';
 
 const LANGS = ['EN', 'RU', 'KZ', 'JA'];
-const ORDER = ['syllables', 'start', 'middle', 'end'];
+const ORDER = ['syllables', 'reverse', 'start', 'middle', 'end'];
 
 test('every app language has step-by-step sounds', () => {
   for (const lang of LANGS) {
@@ -19,16 +20,39 @@ test('every app language has step-by-step sounds', () => {
   }
 });
 
-test('each sound goes syllables, start, middle, end, in that order', () => {
+test('each sound goes up its steps in order, with 3 items on each', () => {
   for (const lang of LANGS) {
+    // Closed syllables ("ар") only in Russian and Kazakh.
+    const expected = lang === 'RU' || lang === 'KZ' ? ORDER : ORDER.filter((step) => step !== 'reverse');
     for (const sound of getSoundPractices(lang)) {
-      const steps = sound.items.map((item) => item.step);
-      const firstOf = ORDER.map((step) => steps.indexOf(step));
-      assert.ok(firstOf.every((at) => at >= 0), `${lang} ${sound.id}: a step is missing`);
-      assert.deepEqual([...firstOf].sort((a, b) => a - b), firstOf, `${lang} ${sound.id}`);
+      assert.deepEqual(sound.steps, expected, `${lang} ${sound.id}`);
+      assert.deepEqual(
+        sound.items.map((item) => item.step),
+        expected.flatMap((step) => [step, step, step]),
+        `${lang} ${sound.id}`,
+      );
       assert.equal(new Set(sound.items.map((item) => item.word)).size, sound.items.length);
     }
   }
+});
+
+test('a practice run is 6 tries of one step', () => {
+  const r = getSoundPractice('RU', 'р');
+  assert.deepEqual(
+    buildRunItems(r, 1).map((item) => item.word),
+    ['ар', 'ор', 'ур', 'ар', 'ор', 'ур'],
+  );
+  assert.ok(buildRunItems(r, 3).every((item) => item.step === 'middle'));
+  // A step out of range below starts at the first step.
+  assert.equal(buildRunItems(r, -1)[0].step, 'syllables');
+});
+
+test('a mastered sound gets a review: two items from every step', () => {
+  const r = getSoundPractice('EN', 'r');
+  assert.deepEqual(
+    buildRunItems(r, r.steps.length).map((item) => item.word),
+    ['ra', 'ro', 'rabbit', 'rain', 'carrot', 'parrot', 'car', 'star'],
+  );
 });
 
 test('the practice letter is in every Russian and Kazakh word the child sees', () => {
