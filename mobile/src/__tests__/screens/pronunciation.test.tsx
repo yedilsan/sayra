@@ -239,6 +239,37 @@ describe('pronunciation session', () => {
     expect(screen.getByRole('button', { name: 'tap to record' })).toBeOnTheScreen();
   });
 
+  it('has Ra cheer, name the slip with a tip, and cheer the fix', async () => {
+    const slip = {
+      accuracy: 40,
+      isCorrect: false,
+      alignment: [
+        { status: 'substituted' as const, expected: 'r', expectedIpa: 'ɹ', heard: 'w', index: 0 },
+        { status: 'correct' as const, expected: 'a', expectedIpa: 'ɑ', heard: 'ɑ', index: 1 },
+      ],
+      target: { sound: 'r', ipa: 'ɹ', indices: [0], position: 'start' as const, correct: 0, total: 1 },
+    };
+    jest
+      .mocked(pronunciationApi.analyzePronunciation)
+      .mockResolvedValueOnce(sessionWith({}))
+      .mockResolvedValueOnce(sessionWith(slip as Partial<PronunciationFeedback>))
+      .mockResolvedValueOnce(sessionWith({}));
+    const user = userEvent.setup();
+    await renderSession();
+
+    await recordOnce(user);
+    expect(screen.getByText('Hooray, you did it!')).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Next' }));
+    await recordOnce(user);
+    expect(screen.getByText('Oops, “r” sounded like “w”.')).toBeOnTheScreen();
+    expect(screen.getByText('Keep your lips still and lift your tongue!')).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: 'Again' }));
+    await recordOnce(user);
+    expect(screen.getByText('There it is! See, you can do it!')).toBeOnTheScreen();
+  });
+
   it('gives two stars for a middling try', async () => {
     jest
       .mocked(pronunciationApi.analyzePronunciation)
