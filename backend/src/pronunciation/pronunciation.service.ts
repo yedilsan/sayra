@@ -47,7 +47,7 @@ export class PronunciationService {
     this.zipaLanguages = parseZipaLanguages(
       configService.get<string>('PRONUNCIATION_ZIPA_LANGUAGES'),
     );
-    // Only Whisper scoring needs these keys; ZIPA (English) works without them.
+    // Only Whisper scoring needs these keys; ZIPA languages work without them.
     const feature = 'Pronunciation scoring for this language';
     this.openai = lazyClient(
       configService,

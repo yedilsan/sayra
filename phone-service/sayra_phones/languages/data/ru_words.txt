@@ -1,0 +1,182 @@
+# Russian words Say Ra uses, with the stressed vowel in capitals.
+# A line is read by the rules in ru.py. Where the rules are wrong, the pronunciation is
+# written by hand after a tab: letters=phone groups (letters=phone+phone for two sounds,
+# letters= for a silent letter). Several pronunciations are separated by " | "; "@" is
+# the one the rules give. Every accepted pronunciation counts as right.
+
+# AAC cards: people
+мАма
+пАпа
+бАбушка
+дЕдушка
+брат
+сестрА
+друг
+воспитАтель
+врач
+я
+ты
+он
+онА
+мы
+кто
+# AAC cards: greetings
+привЕт
+покА
+спасИбо
+пожАлуйста	п=p о=ɐ ж=ʐ а=a л=l у= й= с=s т=t а=ə | п=p о=ɐ ж=ʐ а=a л=l у=ʊ й=j с=s т=t а=ə | п=p о=ɐ ж=ʐ а=a л=l у=ʊ й= с=s т=t а=ə
+извинИ
+# AAC cards: food
+водА
+молокО
+сок
+хлеб
+Яблоко
+банАн
+суп
+кАша
+печЕнье
+конфЕта
+сыр
+есть
+пить
+# AAC cards: animals
+кОшка
+собАка
+птИца
+рЫба
+лОшадь
+корОва
+зАяц
+медвЕдь
+# AAC cards: body
+головА
+живОт
+рукА
+ногА
+глазА
+Уши
+зУбы
+нос
+рот
+бОльно
+# AAC cards: clothes
+кУртка
+шАпка
+штанЫ
+Обувь
+носкИ
+плАтье
+# AAC cards: toys
+мяч
+кУкла
+машИнка
+кнИга
+карандАш
+телефОн
+кУбики
+игрАть
+Это
+мой
+твой
+другОй
+# AAC cards: home and places
+кровАть
+стол
+стул
+дверь
+окнО
+туалЕт
+вАнна
+кУхня
+спать
+сидЕть
+вставАть
+открЫть
+дом
+сАдик
+Улица
+магазИн
+парк
+больнИца
+идтИ
+где
+там
+тут
+# AAC cards: actions
+мыть
+одевАться
+читАть
+рисовАть
+петь
+бежАть
+прЫгать
+пАдать
+хочУ
+дай
+ещё
+нет
+да
+стоп
+помогИ
+всё
+смотрЕть
+слУшать
+дЕлать
+любИть
+что	ч=ʂ т=t о=o | ч=ʂ т=t о=ə
+почемУ
+как
+мОжно
+нельзЯ
+# AAC cards: feelings
+вЕсело
+скУчно	с=s к=k у=u ч=ʂ н=n о=ə | @
+стрАшно
+теплО
+хОлодно
+устАл
+гОлоден
+рАдость
+грусть
+злость
+# AAC cards: nature and transport
+сОлнце	с=s о=o лн=n ц=ts е=ə
+дождь	д=d о=o ждь=ʂ+tʲ | д=d о=o ждь=ɕ
+снег
+вЕтер
+нЕбо
+дЕрево
+цветОк
+машИна
+автОбус
+самолёт
+пОезд
+велосипЕд
+# AAC cards: colours and numbers
+крАсный
+сИний
+жёлтый
+зелёный
+чёрный
+бЕлый
+одИн
+два
+три
+мнОго
+мАло
+# AAC cards: time
+сейчАс	с=sʲ е=ɪ й= ч=tɕ а=a с=s | с=sʲ е=ɪ й=j ч=tɕ а=a с=s | сейч=ɕ а=a с=s
+потОм
+Утро
+день
+ночь
+сегОдня	с=sʲ е=ɪ г=v о=o д=dʲ н=nʲ я=ə
+зАвтра
+когдА
+
+# "Words" practice list
+ракЕта
+лАмпа
+# "Name the picture" list
+ботИнок

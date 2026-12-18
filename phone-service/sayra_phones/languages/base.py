@@ -1,9 +1,10 @@
-"""What a language module must provide. Add ru/kk/ja by subclassing ``Language``."""
+"""What a language module must provide. Add a language by subclassing ``Language``
+(or ``table.TableLanguage`` for one written in IPA, as Russian and Kazakh are)."""
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -11,6 +12,11 @@ class LexiconEntry:
     phones: list[str]
     # True when the target is a single sound ("r", "sh"), not a word.
     is_sound: bool = False
+    # Letters of the word that spell each phone ("" for a phone that shares the letters
+    # before it, as й in я = j + a). None when unknown (English).
+    letters: list[str] | None = None
+    # Other accepted pronunciations; the one closest to what was heard is scored.
+    variants: list["LexiconEntry"] = field(default_factory=list)
 
 
 class Language(ABC):
@@ -83,3 +89,21 @@ class Language(ABC):
 
     @abstractmethod
     def tip(self, phone: str) -> str: ...
+
+    # --- feedback in the word's language (English defaults) ------------------------
+
+    def target_key(self, phone: str) -> str:
+        """What must match for a phone to be the practice sound (``strip`` by default)."""
+        return self.strip(phone)
+
+    def message(self, key: str) -> str | None:
+        """Feedback template for ``key`` (see table.MESSAGE_KEYS), or None for English."""
+        return None
+
+    def sound_label(self, phone: str, letters: str | None = None) -> str:
+        """How an expected sound is named in feedback: "/ɹ/" in English."""
+        return f"/{self.phone_ipa(phone)}/"
+
+    def heard_label(self, ipa: str | None) -> str:
+        """How a heard sound is named in feedback: "/w/" in English."""
+        return f"/{ipa}/"

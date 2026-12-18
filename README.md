@@ -36,7 +36,7 @@ Five exercise types, 50 exercises total, all content localized in four languages
 ### Pronunciation Analysis
 Three practice modes — individual sounds, whole words, and picture naming — all routed through a single analysis pipeline: OpenAI Whisper transcribes the recording, Claude compares it against the target and returns an accuracy score with actionable feedback.
 
-For English there is a second, local engine (opt-in): the [ZIPA](https://github.com/lingjzhu/zipa) phone recognizer hears the individual sounds, they are aligned with the word's expected sounds from CMUdict, and each sound is marked correct, substituted (e.g. /ɹ/ said as /w/) or missing. It runs on the CPU of the machine that runs the backend, with no paid API. See [Phone-level scoring](#phone-level-scoring-zipa-english).
+For English, Russian and Kazakh there is a second, local engine (opt-in): the [ZIPA](https://github.com/lingjzhu/zipa) phone recognizer hears the individual sounds, they are aligned with the word's expected sounds (CMUdict for English, the app's own word lists for Russian and Kazakh), and each sound is marked correct, substituted (e.g. /ɹ/ said as /w/) or missing. It runs on the CPU of the machine that runs the backend, with no paid API. See [Phone-level scoring](#phone-level-scoring-zipa-english-russian-kazakh).
 
 ### Additional
 - **AI assistant** — a chat helper for parents, answering questions about speech disorders and home practice
@@ -119,7 +119,7 @@ JWT_REFRESH_EXPIRES_IN=7d
 OPENAI_API_KEY=          # AAC TTS + Whisper scoring (languages not in PRONUNCIATION_ZIPA_LANGUAGES)
 ANTHROPIC_API_KEY=       # AI assistant + Whisper scoring (languages not in PRONUNCIATION_ZIPA_LANGUAGES)
 
-# Phone-level scoring (optional, see below). Comma-separated: EN today.
+# Phone-level scoring (optional, see below). Comma-separated: EN, RU, KZ.
 PRONUNCIATION_ZIPA_LANGUAGES=
 PHONE_SERVICE_URL=http://127.0.0.1:8001
 PHONE_SERVICE_AUTOSTART=true   # npm start also starts phone-service/.venv (false: run it yourself)
@@ -184,7 +184,7 @@ What the panel does:
 | AAC cards | Edit words in four languages, pictures, category, order and the core-word flag; categories |
 | Users | Read-only list of accounts and children, with session counts and a 7-day activity figure |
 
-### Phone-level scoring (ZIPA, English)
+### Phone-level scoring (ZIPA: English, Russian, Kazakh)
 
 `phone-service/` is a small FastAPI app. It takes the recording and the target word and
 returns, sound by sound, what was expected and what was heard:
@@ -199,7 +199,8 @@ How it works: audio (m4a from the phone, wav, webm) → 16 kHz mono → ZIPA-CR 
 (64M parameters, ONNX, CC BY 4.0) → IPA symbols → aligned with the CMUdict pronunciation of the
 word, allowing normal American variants (flap in "water", weak vowels, r-coloured vowels,
 diphthongs written as two symbols). Single-sound targets (`r`, `sh`, `th`, ...) are supported.
-Russian, Kazakh and Japanese answer `422 planned` for now; each new language is one module in
+Russian and Kazakh work the same way (see [Russian and Kazakh](#russian-and-kazakh) below);
+Japanese answers `422 planned` for now. Each language is one module in
 `phone-service/sayra_phones/languages/`.
 
 **1. Install (once).** Python 3.11–3.13, works on CPU, about 300 MB on disk.
@@ -231,9 +232,9 @@ uvicorn app:app --host 127.0.0.1 --port 8001
 curl -F "audio=@recording.m4a" -F "word=rabbit" -F "language=en" http://127.0.0.1:8001/analyze
 ```
 
-**3. Switch the backend to it.** In `backend/.env` set `PRONUNCIATION_ZIPA_LANGUAGES=EN` and
-restart the backend. English recordings now go to the phone service; other languages still use
-Whisper + Claude. The response of `POST /pronunciation/analyze` keeps its shape: `aiFeedback`
+**3. Switch the backend to it.** In `backend/.env` set `PRONUNCIATION_ZIPA_LANGUAGES=EN,RU,KZ`
+(or only the languages you want) and restart the backend. Recordings in those languages now go to
+the phone service; other languages still use Whisper + Claude. The response of `POST /pronunciation/analyze` keeps its shape: `aiFeedback`
 still has `accuracy`, `isCorrect`, `feedback` and `tips`, plus new fields `engine`, `expected`,
 `heard`, `errors` and `alignment`; `transcript` holds the heard sounds in IPA. If the phone
 service is not running, the endpoint answers `503` instead of falling back to paid APIs.
@@ -242,9 +243,9 @@ service is not running, the endpoint answers `503` instead of falling back to pa
 the AAC cards: single words only (no phrases like "Thank you" or either/or cards like "Can/May"),
 no pronouns (the list is `EXCLUDED_CARDS` in `backend/src/pronunciation/pronunciation-words.service.ts`).
 For a language that goes to ZIPA, only words the phone service can score are kept
-(`POST /lexicon/known` on the phone service checks them against CMUdict). The app uses it for
-English "Words" practice: 5 new random words each time the screen opens. Picture and the other
-languages still use `mobile/src/content/pronunciation-word-bank.ts`.
+(`POST /lexicon/known` on the phone service checks them against its word lists). The app uses it
+for English, Russian and Kazakh "Words" practice: 5 new random words each time the screen opens.
+Picture and Japanese still use `mobile/src/content/pronunciation-word-bank.ts`.
 
 **Sounds practice (English).** The child picks a sound (r, sh, l, s, th) and goes through three
 steps: syllables ("ra", "ro", "ru"), the sound at the start of a word ("rabbit", "rain"), then in
@@ -259,6 +260,29 @@ optional `target` form field:
 ```bash
 curl -F "audio=@recording.m4a" -F "word=carrot" -F "target=r" -F "language=en" http://127.0.0.1:8001/analyze
 ```
+
+#### Russian and Kazakh
+
+Every word the app uses (AAC cards, "Words" and "Picture" lists) is in a word list:
+`phone-service/sayra_phones/languages/data/ru_words.txt` (stress in capitals, `ракЕта`) and
+`kk_words.txt`. Rules in `ru.py` and `kk.py` turn the spelling into IPA: for Russian soft
+consonants, vowel reduction (молоко = məlɐˈko), voicing assimilation and final devoicing; for
+Kazakh the letters ә ө ұ ү і ы қ ғ ң һ and the glides in и, у. Words the rules get wrong are
+written out by hand in the same files, with extra accepted pronunciations where speech varies
+(что = ʂto or ʂtə). A new word is one line in the list.
+
+ZIPA learnt Russian from CharsiuG2P's dictionary and Kazakh from Epitran's rules; the tests
+check that every word, written the way ZIPA's training data writes it, scores as all correct.
+What is judged loosely, on purpose:
+
+- **Hard and soft consonants** (л/ль, р/рь) count as the same sound.
+- **Unstressed Russian vowels** may be said as written or reduced (молоко as "о-о-о" is fine).
+- **Kazakh ө, ү, ұ, у** are accepted for each other: ZIPA's training labels write ө and ү
+  alike, so it cannot tell them apart. Kazakh consonants (қ/к, ғ/г, ң/н) are judged strictly.
+
+The answer adds `letters` to each expected sound (`{"phone": "j", "letters": "я"}`), so the app
+colours the written word sound by sound; feedback and tips are in Russian or Kazakh.
+"Sounds" practice in these languages is single sounds (`р`, `ш`, `қ`, ...) for now.
 
 Russian, Kazakh and Japanese "Sounds" still show single sounds, as before.
 

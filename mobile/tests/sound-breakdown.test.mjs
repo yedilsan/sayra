@@ -4,7 +4,9 @@ import { test } from 'node:test';
 
 import {
   buildSoundBreakdown,
+  chunksFromLetters,
   chunkTone,
+  cyrillicLabel,
   ipaLabel,
   phoneLabel,
   soundMistakes,
@@ -144,4 +146,52 @@ test('speech-to-text results (Russian, Kazakh, Japanese) have no per-sound view'
     null,
   );
   assert.equal(buildSoundBreakdown('cat', null), null);
+});
+
+test('Russian and Kazakh: letter groups come from the engine', () => {
+  const chunks = chunksFromLetters('Қоян', ['қ', 'о', 'я', '', 'н']);
+  assert.deepEqual(
+    chunks.map((c) => `${c.text}:${c.soundIndices.join('+')}`),
+    ['Қ:0', 'о:1', 'я:2+3', 'н:4'],
+  );
+  assert.equal(chunksFromLetters('рыба', ['р', 'ы']), null);
+});
+
+test('Russian and Kazakh: heard IPA in Cyrillic', () => {
+  assert.equal(cyrillicLabel('ʂ', 'RU'), 'ш');
+  assert.equal(cyrillicLabel('lʲ', 'RU'), 'ль');
+  assert.equal(cyrillicLabel('ʁ', 'RU'), 'горловое р');
+  assert.equal(cyrillicLabel('q', 'KZ'), 'қ');
+  assert.equal(cyrillicLabel('ʏ', 'KZ'), 'ү');
+  assert.equal(cyrillicLabel('lʲ', 'KZ'), 'л');
+  assert.equal(cyrillicLabel('tɕ', 'RU'), 'ч');
+});
+
+test('Russian result: letters, Cyrillic labels, the mistake marked', () => {
+  const feedback = {
+    accuracy: 75,
+    isCorrect: false,
+    feedback: '',
+    tips: '',
+    engine: 'zipa',
+    expected: [
+      { phone: 'r', ipa: 'r', letters: 'р' },
+      { phone: 'ɨ', ipa: 'ɨ', letters: 'ы' },
+      { phone: 'b', ipa: 'b', letters: 'б' },
+      { phone: 'ə', ipa: 'ə', letters: 'а' },
+    ],
+    heard: ['l', 'ɨ', 'b', 'ə'],
+    alignment: [
+      { status: 'substituted', expected: 'r', expectedIpa: 'r', heard: 'l', index: 0 },
+      { status: 'correct', expected: 'ɨ', expectedIpa: 'ɨ', heard: 'ɨ', index: 1 },
+      { status: 'correct', expected: 'b', expectedIpa: 'b', heard: 'b', index: 2 },
+      { status: 'correct', expected: 'ə', expectedIpa: 'ə', heard: 'ə', index: 3 },
+    ],
+  };
+  const breakdown = buildSoundBreakdown('Рыба', feedback, 'RU');
+  assert.equal(breakdown.spelled, true);
+  assert.deepEqual(breakdown.chunks.map((c) => c.text), ['Р', 'ы', 'б', 'а']);
+  assert.deepEqual(soundMistakes(breakdown).map((s) => [s.label, s.heardLabel]), [['р', 'л']]);
+  assert.deepEqual(breakdown.heard, ['л', 'ы', 'б', 'а']);
+  assert.equal(chunkTone(breakdown.chunks[0], breakdown.sounds), 'practice');
 });

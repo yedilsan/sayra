@@ -1,12 +1,14 @@
-"""Language registry. Only English is implemented; ru, kk and ja are planned."""
+"""Language registry. English, Russian and Kazakh are implemented; ja is planned."""
 
 from __future__ import annotations
 
 from .base import Language, LexiconEntry
 from .en import English
+from .kk import Kazakh
+from .ru import Russian
 
-SUPPORTED = ("en",)
-PLANNED = ("ru", "kk", "ja")
+SUPPORTED = ("en", "ru", "kk")
+PLANNED = ("ja",)
 
 # The app sends KZ for Kazakh; ISO 639-1 is kk.
 ALIASES = {"kz": "kk"}
@@ -17,4 +19,13 @@ def normalize_code(code: str) -> str:
     return ALIASES.get(code, code)
 
 
-__all__ = ["Language", "LexiconEntry", "English", "SUPPORTED", "PLANNED", "normalize_code"]
+__all__ = [
+    "Language",
+    "LexiconEntry",
+    "English",
+    "Russian",
+    "Kazakh",
+    "SUPPORTED",
+    "PLANNED",
+    "normalize_code",
+]
