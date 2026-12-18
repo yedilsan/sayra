@@ -9,7 +9,7 @@ the same file. ZIPA learnt Russian from CharsiuG2P's dictionary, which follows t
 standard; ``tests/data/ru_charsiu_reference.tsv`` checks the two agree.
 
 Words not in the file are read by the rules only when their stress is certain: one
-vowel, or a ё.
+vowel, a ё, or a stress mark typed in the card text (раке́та, U+0301 after the vowel).
 """
 
 from __future__ import annotations
@@ -343,7 +343,9 @@ class Russian(TableLanguage):
                     self.add_entry(word, variants)
 
     def _g2p(self, word: str) -> LexiconEntry | None:
-        if not word or any(ch not in VOWEL_LETTERS and ch not in CONSONANTS and ch not in SIGNS for ch in word):
+        if not word or any(
+            ch not in VOWEL_LETTERS and ch not in CONSONANTS and ch not in SIGNS for ch in word.lower()
+        ):
             return None
         if stressed_index(word) is None:
             return None

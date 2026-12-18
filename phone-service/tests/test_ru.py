@@ -85,6 +85,19 @@ def test_words_without_known_stress_are_not_guessed(ru):
     assert ru.lookup("кот") is not None  # one vowel: stress is certain
 
 
+def test_stress_mark_in_card_text_reads_an_unlisted_word(ru):
+    # An admin can add a card such as «бараба́н»: the mark (U+0301) gives the stress.
+    assert ru.lookup("барабан") is None
+    entry = ru.lookup("Бараба\u0301н")
+    assert entry is not None
+    assert (entry.phones, entry.letters) == ru_g2p("барабАн")
+    assert ru.lookup("ба\u0301раба\u0301н") is None  # two marks: stress unclear
+
+
+def test_listed_word_with_stress_mark_uses_the_lexicon(ru):
+    assert ru.lookup("молоко\u0301").phones == ru.lookup("молоко").phones
+
+
 def test_charsiu_reference_scores_all_correct(ru):
     """Each word as ZIPA's training dictionary writes it must count as said right."""
     lines = [ln for ln in REFERENCE.read_text(encoding="utf-8").splitlines() if ln and not ln.startswith("#")]

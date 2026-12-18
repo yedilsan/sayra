@@ -147,6 +147,8 @@ def test_lexicon_known_russian_and_kazakh(client):
     r = client.post("/lexicon/known", json={"language": "RU", "words": ["Мама", "ракета", "абракадабра", "р"]})
     assert r.status_code == 200
     assert r.json() == {"language": "ru", "known": ["Мама", "ракета"], "unknown": ["абракадабра", "р"]}
+    r = client.post("/lexicon/known", json={"language": "RU", "words": ["бараба\u0301н", "барабан"]})
+    assert r.json() == {"language": "ru", "known": ["бараба\u0301н"], "unknown": ["барабан"]}
     r = client.post("/lexicon/known", json={"language": "KZ", "words": ["Қоян", "Ана", "hello", "қ"]})
     assert r.json() == {"language": "kk", "known": ["Қоян", "Ана"], "unknown": ["hello", "қ"]}
 

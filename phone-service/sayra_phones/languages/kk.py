@@ -225,7 +225,8 @@ class Kazakh(TableLanguage):
                     self.add_entry(word, variants)
 
     def _g2p(self, word: str) -> LexiconEntry | None:
-        # Kazakh spelling is regular enough to read any Cyrillic word.
+        # Kazakh spelling is regular enough to read any Cyrillic word. Stress plays no part.
+        word = word.lower()
         if not word or any(ch not in VOWEL_LETTERS and ch not in CONSONANTS and ch not in SIGNS for ch in word):
             return None
         if not any(ch in VOWEL_LETTERS for ch in word):

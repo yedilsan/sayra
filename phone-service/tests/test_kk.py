@@ -80,6 +80,10 @@ def test_any_cyrillic_word_is_read(kk):
     assert kk.lookup("hello") is None
 
 
+def test_stress_mark_is_ignored(kk):
+    assert kk.lookup("қоя\u0301н").phones == kk.lookup("қоян").phones
+
+
 def test_epitran_labels_score_all_correct(kk):
     """Each word as ZIPA's Kazakh training labels write it must count as said right."""
     failures = []

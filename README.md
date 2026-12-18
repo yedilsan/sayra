@@ -271,6 +271,11 @@ Kazakh the letters ә ө ұ ү і ы қ ғ ң һ and the glides in и, у. Words
 written out by hand in the same files, with extra accepted pronunciations where speech varies
 (что = ʂto or ʂtə). A new word is one line in the list.
 
+A word missing from the list still works: Kazakh words are read by the rules, Russian ones when
+the stress is certain (one vowel, or ё). For any other new Russian card, write the stress mark in
+the card text in the admin panel, `бараба́н` (U+0301 after the vowel); otherwise the card is left
+out of "Words" practice.
+
 ZIPA learnt Russian from CharsiuG2P's dictionary and Kazakh from Epitran's rules; the tests
 check that every word, written the way ZIPA's training data writes it, scores as all correct.
 What is judged loosely, on purpose:

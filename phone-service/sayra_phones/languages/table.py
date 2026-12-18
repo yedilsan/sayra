@@ -112,6 +112,22 @@ class TableLanguage(Language):
     def normalize(text: str) -> str:
         return text.strip().lower().replace("\u0301", "")
 
+    @staticmethod
+    def mark_stress(text: str) -> str:
+        """Lower case, with a typed stress mark kept as a capital vowel: раке́та -> ракЕта.
+
+        Card texts can carry the combining acute (U+0301) after the stressed vowel, so a
+        Russian word missing from the lexicon can still be read by the rules.
+        """
+        out: list[str] = []
+        for ch in text.strip().lower():
+            if ch == "\u0301":
+                if out:
+                    out[-1] = out[-1].upper()
+                continue
+            out.append(ch)
+        return "".join(out)
+
     def add_entry(self, word: str, variants: list[tuple[list[str], list[str]]]) -> None:
         entries = [LexiconEntry(phones=list(p), letters=list(l)) for p, l in variants]
         self._lexicon[self.normalize(word)] = entries
@@ -126,22 +142,27 @@ class TableLanguage(Language):
 
     def pronunciations(self, word: str) -> list[LexiconEntry]:
         """Every listed pronunciation of one word (the first is the main one)."""
-        key = self.normalize(word)
-        entries = self._lexicon.get(key)
+        entries = self._lexicon.get(self.normalize(word))
         if entries:
             return entries
-        generated = self._g2p(key)
+        try:
+            generated = self._g2p(self.mark_stress(word))
+        except ValueError:  # e.g. two stress marks in one word
+            generated = None
         return [generated] if generated else []
 
     def _g2p(self, word: str) -> LexiconEntry | None:
-        """Pronunciation from spelling for a word not in the lexicon, or None."""
+        """Pronunciation from spelling for a word not in the lexicon, or None.
+
+        ``word`` is lower case except for a vowel the card text marked as stressed.
+        """
         return None
 
     def lookup(self, text: str) -> LexiconEntry | None:
         target = self.normalize(text)
         if target in self.tables.sounds:
             return LexiconEntry(phones=list(self.tables.sounds[target]), is_sound=True, letters=[target])
-        words = target.split()
+        words = text.split()
         if not words:
             return None
         parts = [self.pronunciations(w) for w in words]
