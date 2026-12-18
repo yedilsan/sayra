@@ -191,3 +191,9 @@ def test_a_long_run_of_other_sounds_is_another_word(ru):
     out = run(ru, "кубики", "hitorɑs")
     assert not out["isCorrect"] and out["score"] < 30
     assert out["feedback"] == "Похоже, прозвучало другое слово. Скажи «кубики»."
+
+
+def test_soft_consonant_heard_as_hard_plus_j(ru):
+    # From a real recording of «кухня»: ZIPA heard /k u x n j a/.
+    out = run(ru, "кухня", "kuxnja")
+    assert out["isCorrect"] and out["score"] == 100.0

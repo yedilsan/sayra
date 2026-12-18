@@ -209,7 +209,12 @@ class TableLanguage(Language):
         return symbol in VOWEL_SYMBOLS
 
     def two_symbol_forms(self, phone: str) -> set[tuple[str, str]]:
-        return self.tables.two_symbol.get(base_of(phone), set())
+        forms = set(self.tables.two_symbol.get(base_of(phone), set()))
+        if SOFT in phone and not self.is_vowel(phone):
+            # A soft consonant is often heard as the hard one plus j: кухня = /kuxnja/.
+            base = base_of(phone)
+            forms |= {(symbol, "j") for symbol in self.tables.accept.get(base, {base})}
+        return forms
 
     def two_symbol_phone(self, a: str, b: str) -> str | None:
         phones = self._pairs.get((a, b))
