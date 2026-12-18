@@ -14,6 +14,7 @@ report fewer, surer mistakes.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 
 import numpy as np
@@ -92,14 +93,28 @@ def word_was_heard(statuses: list[str]) -> bool:
     return bool(expected) and 2 * heard_right >= len(expected) + inserted
 
 
-def apply_threshold(alignment: list[AlignedPhone], threshold: float) -> list[AlignedPhone]:
+# A typical speech error (с said as ш, р as л) is forgiven only when ZIPA gave the
+# expected sound at least this much: the swaps a speech therapist listens for must not
+# disappear under the general threshold.
+CONFUSION_THRESHOLD = 0.3
+
+
+def apply_threshold(
+    alignment: list[AlignedPhone],
+    threshold: float,
+    is_confusion: Callable[[AlignedPhone], bool] | None = None,
+) -> list[AlignedPhone]:
     """Copy of the alignment where unsure mistakes count as correct."""
     if threshold >= 1.0 or not word_was_heard([a.status for a in alignment]):
         return list(alignment)
     out = []
     for a in alignment:
-        if a.status in ERROR_STATUSES and a.expected_prob is not None and a.expected_prob >= threshold:
-            a = replace(a, status="correct")
+        if a.status in ERROR_STATUSES and a.expected_prob is not None:
+            limit = threshold
+            if is_confusion is not None and a.status == "substituted" and is_confusion(a):
+                limit = max(threshold, CONFUSION_THRESHOLD)
+            if a.expected_prob >= limit:
+                a = replace(a, status="correct")
         out.append(a)
     return out
 

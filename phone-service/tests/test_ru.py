@@ -197,3 +197,18 @@ def test_soft_consonant_heard_as_hard_plus_j(ru):
     # From a real recording of «кухня»: ZIPA heard /k u x n j a/.
     out = run(ru, "кухня", "kuxnja")
     assert out["isCorrect"] and out["score"] == 100.0
+
+
+def test_s_as_sh_is_kept_even_when_zipa_was_a_little_unsure(ru):
+    # «скучно» said as «щкушно» (real recording): ZIPA heard ʃ, gave с about 5 %. The
+    # general 1 % threshold would forgive that; a с/ш swap must still be reported.
+    from test_confidence import FakeDecoder, frames
+
+    rows = [{}, {"ʃ": 0.9, "s": 0.05}, {}, {"k": 0.9}, {"u": 0.9}, {}, {"ʂ": 0.9}, {"n": 0.9}, {"ə": 0.9}, {}]
+    out = analyze(ru, FakeDecoder(frames(*rows)), SILENCE, "скучно", error_threshold=0.01)
+    assert [e["heard"] for e in out.errors] == ["ʃ"]
+    assert out.feedback.startswith("Хорошая попытка! Звук «с» прозвучал как «ш»")
+    # Really torn (с 40 %): forgiven as before.
+    rows[1] = {"ʃ": 0.5, "s": 0.4}
+    out = analyze(ru, FakeDecoder(frames(*rows)), SILENCE, "скучно", error_threshold=0.01)
+    assert out.is_correct

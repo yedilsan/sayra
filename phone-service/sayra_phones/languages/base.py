@@ -46,6 +46,10 @@ class Language(ABC):
         """Phones of a practice sound id ("r", "sh"), or None if the language lacks it."""
         return None
 
+    def is_confusion(self, expected: str, heard: str | None) -> bool:
+        """Heard sound is a typical speech error for the expected one (с as ш)."""
+        return False
+
     def two_symbol_forms(self, phone: str) -> set[tuple[str, str]]:
         return set()
 

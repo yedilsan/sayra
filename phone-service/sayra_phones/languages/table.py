@@ -57,6 +57,10 @@ class Tables:
     tips: dict[str, str] = field(default_factory=dict)
     messages: dict[str, str] = field(default_factory=dict)
     free_insertions: set[str] = field(default_factory=lambda: {"ʔ"})
+    # Expected phone (without ʲ) -> heard symbols that are a speech-therapy error for it
+    # (с said as ш, р as л). Such a swap is reported unless ZIPA was really torn, even
+    # when the error threshold would forgive other mistakes (see confidence.py).
+    confusions: dict[str, set[str]] = field(default_factory=dict)
 
 
 def base_of(phone: str) -> str:
@@ -207,6 +211,15 @@ class TableLanguage(Language):
 
     def symbol_is_vowel(self, symbol: str) -> bool:
         return symbol in VOWEL_SYMBOLS
+
+    def is_confusion(self, expected: str, heard: str | None) -> bool:
+        if not heard:
+            return False
+        from ..phones import merge_tokens
+
+        segs = merge_tokens(list(heard))
+        heard_bases = {seg.base for seg in segs}
+        return bool(heard_bases & self.tables.confusions.get(base_of(expected), set()))
 
     def two_symbol_forms(self, phone: str) -> set[tuple[str, str]]:
         forms = set(self.tables.two_symbol.get(base_of(phone), set()))

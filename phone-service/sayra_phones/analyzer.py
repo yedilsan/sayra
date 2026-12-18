@@ -214,7 +214,9 @@ def analyze(
         alignment = align(lang, entry.phones, segments)
         if decode is not None:
             annotate(lang, alignment, seg_spans, decoded.log_probs, recognizer.symbol_ids)
-            alignment = apply_threshold(alignment, error_threshold)
+            alignment = apply_threshold(
+                alignment, error_threshold, lambda a: lang.is_confusion(a.expected or "", a.heard)
+            )
         fit = _fit(alignment, wanted)
         # The first (main) pronunciation wins ties.
         if best is None or fit > best[0] + 1e-9:

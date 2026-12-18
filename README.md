@@ -336,7 +336,9 @@ The service uses `ZIPA_ERROR_THRESHOLD=0.01` by default, picked this way on the 
 
 Mistakes are forgiven this way only when at least half of the word's sounds were heard right (extra heard sounds count against it)
 as decoded. Otherwise the child most likely said another word: nothing is forgiven, and the
-feedback says it sounded like a different word (the table above was measured before this rule).
+feedback says it sounded like a different word (the table above was measured before this rule). For Russian and Kazakh,
+typical speech-therapy swaps (с as ш, р as л, қ as к...; `confusions` in `ru.py`, `kk.py`) are
+forgiven only when ZIPA gave the expected sound at least 30 %.
 
 Most flagged sounds are still not real mistakes, so the app should word per-sound feedback
 softly ("let's practise /ɹ/ again"), not as a verdict. To use another value:
