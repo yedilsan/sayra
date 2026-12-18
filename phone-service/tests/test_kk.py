@@ -147,3 +147,28 @@ def test_practice_sound(kk):
 def test_expected_items_carry_letters(kk):
     out = run(kk, "балық", "bɑləq")
     assert [e["letters"] for e in out["expected"]] == ["б", "а", "л", "ы", "қ"]
+
+
+def test_a_different_word_is_not_forgiven(kk):
+    # Asked for «ойнау», said «айту»: four of five sounds line up with something, and
+    # ZIPA gave the expected sounds 2 % nearby. Before, every mistake was forgiven (100 %).
+    from test_confidence import FakeDecoder, frames
+
+    rows = [{}, {"ɑ": 0.9, "o": 0.02, "n": 0.02}, {}, {"j": 0.9, "o": 0.02, "n": 0.02},
+            {"t": 0.9, "n": 0.02, "ɑ": 0.02}, {}, {"u": 0.9, "w": 0.02}, {}]
+    result = analyze(kk, FakeDecoder(frames(*rows)), np.zeros(16000, dtype=np.float32), "ойнау",
+                     error_threshold=0.01)
+    assert not result.is_correct
+    assert result.score < 50
+    assert result.feedback == "Басқа сөз естілген сияқты. «ойнау» деп айтып көр."
+
+
+def test_a_short_different_word_scores_low(kk):
+    # Asked for «мысық», said «ит».
+    from test_confidence import FakeDecoder, frames
+
+    rows = [{}, {"ɪ": 0.9, "ə": 0.02}, {"j": 0.5}, {}, {"t": 0.9, "s": 0.02}, {}]
+    result = analyze(kk, FakeDecoder(frames(*rows)), np.zeros(16000, dtype=np.float32), "мысық",
+                     error_threshold=0.01)
+    assert result.score < 30  # no star in the app
+    assert result.feedback == "Басқа сөз естілген сияқты. «мысық» деп айтып көр."

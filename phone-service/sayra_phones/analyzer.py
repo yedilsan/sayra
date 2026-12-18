@@ -8,7 +8,7 @@ from typing import Protocol
 import numpy as np
 
 from .align import AlignedPhone, align
-from .confidence import annotate, apply_threshold
+from .confidence import annotate, apply_threshold, word_was_heard
 from .languages.base import Language, LexiconEntry
 from .phones import merge_tokens, merge_tokens_with_spans
 
@@ -234,7 +234,12 @@ def analyze(
     target_info = None
     if wanted is None:
         score = score_alignment(alignment, len(entry.phones), entry.is_sound) if spoke else 0.0
-        feedback, tips = _feedback(lang, word, alignment, spoke, entry.letters)
+        if spoke and not entry.is_sound and not word_was_heard([a.status for a in alignment]):
+            # Fewer than half the sounds were right: most likely another word was said.
+            feedback = _msg(lang, "other_word", 'That sounded like a different word. Try saying "{word}".', word=word)
+            tips = ""
+        else:
+            feedback, tips = _feedback(lang, word, alignment, spoke, entry.letters)
     else:
         correct = len(wanted) - len(mistakes) if spoke else 0
         score = round(100.0 * correct / len(wanted), 1)

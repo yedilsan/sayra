@@ -116,3 +116,15 @@ def test_missing_sound_is_not_found_far_away(en):
     result = analyze(en, FakeDecoder(frames(*rows)), np.zeros(16000, dtype=np.float32), "rabbit",
                      error_threshold=0.01)
     assert [e["type"] for e in result.errors] == ["deleted"]
+
+
+def test_a_different_word_is_not_forgiven(en):
+    # "dog" instead of "rabbit": each sound lines up with one of rabbit's, and ZIPA gave
+    # the expected sounds 2 % here and there. That must not be forgiven into 100 %.
+    bg = {"ɹ": 0.02, "æ": 0.02, "b": 0.02, "ə": 0.02, "t": 0.02}
+    rows = [{}, {"d": 0.9, **bg}, {}, {"ɑ": 0.9, **bg}, {}, {"ɡ" if "ɡ" in IDS else "g": 0.9, **bg}, {}]
+    result = analyze(en, FakeDecoder(frames(*rows)), np.zeros(16000, dtype=np.float32), "rabbit",
+                     error_threshold=0.01)
+    assert not result.is_correct
+    assert result.score < 50
+    assert result.feedback == 'That sounded like a different word. Try saying "rabbit".'

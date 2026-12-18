@@ -77,14 +77,17 @@ def annotate(
 
 
 def word_was_heard(statuses: list[str]) -> bool:
-    """At least half of the expected sounds were matched to something ZIPA heard.
+    """At least half of the expected sounds were heard right, before anything is forgiven.
 
     Otherwise the child most likely said nothing or another word, and no mistake is
-    forgiven: silence must never score 100 %.
+    forgiven: silence or a different word must never score 100 %. A sound heard as some
+    other sound does not count here, because any word of the same length lines up with
+    the expected one sound for sound, and ZIPA nearly always gives the expected sound the
+    1 % the threshold asks for.
     """
     expected = [s for s in statuses if s != "inserted"]
-    matched = sum(1 for s in expected if s in MATCHED_STATUSES)
-    return bool(expected) and 2 * matched >= len(expected)
+    heard_right = sum(1 for s in expected if s == "correct")
+    return bool(expected) and 2 * heard_right >= len(expected)
 
 
 def apply_threshold(alignment: list[AlignedPhone], threshold: float) -> list[AlignedPhone]:
