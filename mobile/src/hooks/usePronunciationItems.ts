@@ -12,7 +12,7 @@ import { useAuthStore } from '@/store/auth-store';
 import type { Lang } from '@/types';
 
 /** Languages whose "words" practice takes random words from the AAC cards. */
-const AAC_WORD_LANGS: Lang[] = ['EN'];
+const AAC_WORD_LANGS: Lang[] = ['EN', 'RU', 'KZ'];
 export const WORDS_PER_SESSION = 5;
 
 export function usesAacWords(type: PronunciationTypeId, lang: Lang): boolean {
@@ -20,9 +20,9 @@ export function usesAacWords(type: PronunciationTypeId, lang: Lang): boolean {
 }
 
 /**
- * The words for one practice session. English "words" come from the AAC cards, 5 random
- * ones each time the screen opens; everything else (sounds, picture, other languages)
- * uses the built-in list. If the backend can't give words, the built-in list is used too.
+ * The words for one practice session. English, Russian and Kazakh "words" come from the
+ * AAC cards, 5 random ones each time the screen opens; everything else (sounds, picture,
+ * Japanese) uses the built-in list. If the backend can't give words, the built-in list is used too.
  * "Sounds" with a chosen sound (`soundId`) gives that sound's syllables and words, in order.
  */
 export function usePronunciationItems(

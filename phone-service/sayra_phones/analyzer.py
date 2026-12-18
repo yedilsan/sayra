@@ -8,8 +8,8 @@ from typing import Protocol
 import numpy as np
 
 from .align import AlignedPhone, align
-from .confidence import annotate, apply_threshold
-from .languages.base import Language
+from .confidence import annotate, apply_threshold, word_was_heard
+from .languages.base import Language, LexiconEntry
 from .phones import merge_tokens, merge_tokens_with_spans
 
 
@@ -42,14 +42,18 @@ class Analysis:
     # Set when only one sound of the word is scored ("Sounds" practice): which sound,
     # where it is in the word and how many of its places were said right.
     target: dict | None = None
+    # Letters of the word for each expected phone (Russian, Kazakh), else None.
+    letters: list[str] | None = None
 
     def to_dict(self) -> dict:
+        expected = [{"phone": p, "ipa": ipa} for p, ipa in zip(self.expected, self.expected_ipa)]
+        if self.letters is not None:
+            for item, letters in zip(expected, self.letters):
+                item["letters"] = letters
         return {
             "word": self.word,
             "language": self.language,
-            "expected": [
-                {"phone": p, "ipa": ipa} for p, ipa in zip(self.expected, self.expected_ipa)
-            ],
+            "expected": expected,
             "heard": self.heard,
             "alignment": [a.to_dict() for a in self.alignment],
             "errors": self.errors,
@@ -83,23 +87,42 @@ def heard_speech(lang: Language, segments: list, is_sound: bool) -> bool:
     return is_sound or any(lang.symbol_is_vowel(s.base) for s in segments)
 
 
-def _feedback(lang: Language, word: str, alignment: list[AlignedPhone], heard_any: bool) -> tuple[str, str]:
+def _msg(lang: Language, key: str, english: str, **values) -> str:
+    template = lang.message(key)
+    return (template or english).format(**values)
+
+
+def _label(lang: Language, a: AlignedPhone, letters: list[str] | None) -> str:
+    own = letters[a.index] if letters and a.index is not None and a.index < len(letters) else None
+    return lang.sound_label(a.expected or "", own)
+
+
+def _feedback(
+    lang: Language,
+    word: str,
+    alignment: list[AlignedPhone],
+    heard_any: bool,
+    letters: list[str] | None = None,
+) -> tuple[str, str]:
     if not heard_any:
         return (
-            "I couldn't hear anything. Hold the button and say the word a bit louder.",
-            "Keep the phone close and try again in a quiet place.",
+            _msg(lang, "not_heard", "I couldn't hear anything. Hold the button and say the word a bit louder."),
+            _msg(lang, "not_heard_tip", "Keep the phone close and try again in a quiet place."),
         )
     mistakes = [a for a in alignment if a.status in ("substituted", "deleted")]
     if not mistakes:
-        return (f'Great job! Every sound in "{word}" was clear.', "")
+        return _msg(lang, "all_correct", 'Great job! Every sound in "{word}" was clear.', word=word), ""
     first = mistakes[0]
-    target = f"/{first.expected_ipa}/"
+    exp = _label(lang, first, letters)
     if first.status == "substituted":
-        text = f"Nice try! The {target} sound came out like /{first.heard}/."
+        text = _msg(
+            lang, "substituted", "Nice try! The {exp} sound came out like {heard}.",
+            exp=exp, heard=lang.heard_label(first.heard),
+        )
     else:
-        text = f"Nice try! The {target} sound was missing."
+        text = _msg(lang, "deleted", "Nice try! The {exp} sound was missing.", exp=exp)
     if len(mistakes) > 1:
-        text += f" {len(mistakes) - 1} more sound(s) to practise."
+        text += _msg(lang, "more", " {n} more sound(s) to practise.", n=len(mistakes) - 1)
     return text, lang.tip(first.expected or "")
 
 
@@ -108,27 +131,45 @@ def target_indices(lang: Language, phones: list[str], sound: str) -> list[int]:
     sound_phones = lang.sound_phones(sound)
     if not sound_phones:
         raise UnknownWordError(f'unknown target sound "{sound}" in {lang.code}')
-    wanted = {lang.strip(p) for p in sound_phones}
-    indices = [i for i, p in enumerate(phones) if lang.strip(p) in wanted]
+    wanted = {lang.target_key(p) for p in sound_phones}
+    indices = [i for i, p in enumerate(phones) if lang.target_key(p) in wanted]
     if not indices:
         raise UnknownWordError(f'the word has no "{sound}" sound')
     return indices
 
 
 def _target_feedback(
-    lang: Language, word: str, mistakes: list[AlignedPhone], phone: str, heard_any: bool
+    lang: Language,
+    word: str,
+    mistakes: list[AlignedPhone],
+    phone: str,
+    heard_any: bool,
+    exp: str | None = None,
 ) -> tuple[str, str]:
-    ipa = f"/{lang.phone_ipa(phone)}/"
+    exp = exp or lang.sound_label(phone)
     if not heard_any:
         return _feedback(lang, word, [], heard_any)
     if not mistakes:
-        return f'Great job! The {ipa} sound in "{word}" was clear.', ""
+        return _msg(lang, "target_correct", 'Great job! The {exp} sound in "{word}" was clear.', exp=exp, word=word), ""
     first = mistakes[0]
     if first.status == "substituted":
-        text = f'Nice try! In "{word}" the {ipa} sound came out like /{first.heard}/.'
+        text = _msg(
+            lang, "target_substituted", 'Nice try! In "{word}" the {exp} sound came out like {heard}.',
+            exp=exp, word=word, heard=lang.heard_label(first.heard),
+        )
     else:
-        text = f'Nice try! In "{word}" the {ipa} sound was missing.'
+        text = _msg(lang, "target_deleted", 'Nice try! In "{word}" the {exp} sound was missing.', exp=exp, word=word)
     return text, lang.tip(phone)
+
+
+def _fit(alignment: list[AlignedPhone], wanted: list[int] | None) -> float:
+    """How well one pronunciation explains what was heard: correct minus wrong sounds."""
+    scored = [a for a in alignment if a.status != "inserted"]
+    if wanted is not None:
+        scored = [a for a in scored if a.index in wanted]
+    correct = sum(1 for a in scored if a.status == "correct")
+    inserted = sum(1 for a in alignment if a.status == "inserted")
+    return correct - (len(scored) - correct) - 0.5 * inserted
 
 
 def position_of(indices: list[int], length: int) -> str:
@@ -152,20 +193,36 @@ def analyze(
     With ``target`` (a sound id such as ``"r"``) only that sound is scored: the rest of
     the word may be said loosely, as when a speech therapist checks one sound.
     """
-    entry = lang.lookup(word)
-    if entry is None:
+    found = lang.lookup(word)
+    if found is None:
         raise UnknownWordError(f'no pronunciation for "{word}" in the {lang.code} lexicon')
-    wanted = target_indices(lang, entry.phones, target) if target else None
+    candidates = [found, *found.variants]
     decode = getattr(recognizer, "decode", None)
     if decode is not None:
         decoded = decode(samples)
         segments, seg_spans = merge_tokens_with_spans(decoded.tokens, decoded.spans)
-        alignment = align(lang, entry.phones, segments)
-        annotate(lang, alignment, seg_spans, decoded.log_probs, recognizer.symbol_ids)
-        alignment = apply_threshold(alignment, error_threshold)
     else:
         segments = merge_tokens(recognizer.recognize(samples))
+    best: tuple[float, LexiconEntry, list[AlignedPhone], list[int] | None] | None = None
+    for k, entry in enumerate(candidates):
+        try:
+            wanted = target_indices(lang, entry.phones, target) if target else None
+        except UnknownWordError:
+            if k == 0:
+                raise
+            continue  # this variant lacks the practice sound
         alignment = align(lang, entry.phones, segments)
+        if decode is not None:
+            annotate(lang, alignment, seg_spans, decoded.log_probs, recognizer.symbol_ids)
+            alignment = apply_threshold(
+                alignment, error_threshold, lambda a: lang.is_confusion(a.expected or "", a.heard)
+            )
+        fit = _fit(alignment, wanted)
+        # The first (main) pronunciation wins ties.
+        if best is None or fit > best[0] + 1e-9:
+            best = (fit, entry, alignment, wanted)
+    assert best is not None
+    _, entry, alignment, wanted = best
     spoke = heard_speech(lang, segments, entry.is_sound)
     mistakes = [
         a
@@ -179,12 +236,20 @@ def analyze(
     target_info = None
     if wanted is None:
         score = score_alignment(alignment, len(entry.phones), entry.is_sound) if spoke else 0.0
-        feedback, tips = _feedback(lang, word, alignment, spoke)
+        if spoke and not entry.is_sound and not word_was_heard([a.status for a in alignment]):
+            # Fewer than half the sounds were right: most likely another word was said.
+            feedback = _msg(lang, "other_word", 'That sounded like a different word. Try saying "{word}".', word=word)
+            tips = ""
+        else:
+            feedback, tips = _feedback(lang, word, alignment, spoke, entry.letters)
     else:
         correct = len(wanted) - len(mistakes) if spoke else 0
         score = round(100.0 * correct / len(wanted), 1)
         phone = entry.phones[wanted[0]]
-        feedback, tips = _target_feedback(lang, word, mistakes, phone, spoke)
+        own = entry.letters[wanted[0]] if entry.letters else None
+        feedback, tips = _target_feedback(
+            lang, word, mistakes, phone, spoke, lang.sound_label(phone, own)
+        )
         target_info = {
             "sound": target.strip().lower(),
             "ipa": lang.phone_ipa(phone),
@@ -208,4 +273,5 @@ def analyze(
         errors=errors,
         heard_speech=spoke,
         target=target_info,
+        letters=entry.letters,
     )

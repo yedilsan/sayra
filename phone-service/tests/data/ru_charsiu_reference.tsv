@@ -1,0 +1,164 @@
+# Pronunciations of the Russian words in sayra_phones/languages/data/ru_words.txt, copied
+# from CharsiuG2P's Russian dictionary (github.com/lingjzhu/CharsiuG2P, dicts/rus.tsv,
+# MIT licence), the dictionary ZIPA learnt Russian from. Stress marks and tie bars removed.
+# test_ru.py checks that each one, read as if ZIPA heard it, is scored all correct.
+автобус	ɐftobʊs
+бабушка	babʊʂkə
+банан	bɐnan
+бежать	bʲɪʐatʲ
+белый	bʲeɫɨj
+больница	bɐlʲnʲitsə
+больно	bolʲnə | bɐlʲno
+ботинок	bɐtʲinək
+брат	brat
+ванна	vanːə
+велосипед	vʲɪɫəsʲɪpʲet
+весело	vʲesʲɪɫə
+ветер	vʲetʲɪr
+вода	vɐda
+воспитатель	vəspʲɪtatʲɪlʲ
+врач	vratɕ
+вставать	fstɐvatʲ
+всё	fsʲɵ
+где	ɡdʲe
+глаза	ɡɫazə | ɡɫɐza
+голова	ɡəɫɐva
+голоден	ɡoɫədʲɪn
+грусть	ɡrusʲtʲ
+да	da
+дай	daj
+два	dva
+дверь	dvʲerʲ
+дедушка	dʲedʊʂkə
+делать	dʲeɫətʲ
+день	dʲenʲ
+дерево	dʲerʲɪvə
+дождь	doɕː | doʂtʲ
+дом	dom
+друг	druk
+другой	drʊɡoj
+есть	jesʲtʲ
+ещё	jɪɕːɵ
+живот	ʐɨvot
+жёлтый	ʐoɫtɨj
+завтра	zaftrə
+заяц	zajɪts
+зелёный	zʲɪlʲɵnɨj
+злость	zɫosʲtʲ
+зубы	zubɨ
+играть	ɪɡratʲ
+идти	ɪtʲːi
+извини	ɪzvʲɪnʲi
+как	kak
+карандаш	kərɐndaʂ
+каша	kaʂə
+книга	knʲiɡə
+когда	kɐda | kɐɡda
+конфета	kɐnfʲetə
+корова	kɐrovə
+кошка	koʂkə
+красный	krasnɨj
+кровать	krɐvatʲ
+кто	kto | xto
+кубики	kubʲɪkʲɪ
+кукла	kukɫə
+куртка	kurtkə
+кухня	kuxnʲə
+лампа	ɫampə
+лошадь	ɫoʂətʲ
+любить	lʲʉbʲitʲ
+магазин	məɡɐzʲin
+мало	maɫə | mɐɫo
+мама	mamə
+машина	mɐʂɨnə
+машинка	mɐʂɨnkə
+медведь	mʲɪdvʲetʲ
+много	mnoɡə
+можно	moʐnə
+мой	moj
+молоко	məɫɐko
+мы	mɨ
+мыть	mɨtʲ
+мяч	mʲætɕ
+небо	nʲebə
+нельзя	nʲɪlʲzʲa
+нет	nʲet
+нога	nɐɡa
+нос	nos
+носки	noskʲɪ | nɐskʲi
+ночь	notɕ
+обувь	obʊfʲ
+одеваться	ɐdʲɪvatsːə
+один	ɐdʲin
+окно	ɐkno
+он	on
+она	ɐna
+открыть	ɐtkrɨtʲ
+падать	padətʲ
+папа	papə
+парк	park
+петь	pʲetʲ
+печенье	pʲɪtɕenʲje
+пить	pʲitʲ
+платье	pɫatʲje
+поезд	pojɪst
+пожалуйста	pɐʐaɫəstə | pɐʐaɫʊjstə | pɐʐaɫʊstə
+пока	pɐka
+помоги	pəmɐɡʲi
+потом	potəm | pɐtom
+почему	pətɕɪmu
+привет	prʲɪvʲet
+прыгать	prɨɡətʲ
+птица	ptʲitsə
+радость	radəsʲtʲ
+ракета	rɐkʲetə
+рисовать	rʲɪsɐvatʲ
+рот	rot
+рука	rʊka
+рыба	rɨbə
+садик	sadʲɪk
+самолёт	səmɐlʲɵt
+сегодня	sʲɪvodʲnʲə
+сейчас	sʲɪjtɕas | sʲɪtɕas | ɕːas
+сестра	sʲɪstra
+сидеть	sʲɪdʲetʲ
+синий	sʲinʲɪj
+скучно	skutɕnə | skuʂnə
+слушать	sɫuʂətʲ
+смотреть	smɐtrʲetʲ
+снег	sʲnʲek
+собака	sɐbakə
+сок	sok
+солнце	sontsə
+спасибо	spɐsʲibə
+спать	spatʲ
+стол	stoɫ
+стоп	stop
+страшно	straʂnə
+стул	stuɫ
+суп	sup
+сыр	sɨr
+там	tam
+твой	tvoj
+телефон	tʲɪlʲɪfon
+тепло	tʲɪpɫo
+три	trʲi
+туалет	tʊɐlʲet
+тут	tut
+ты	tɨ
+улица	ulʲɪtsə
+устал	ʊstaɫ
+утро	utrə
+уши	uʂɨ
+хлеб	xlʲep
+холодно	xoɫədnə
+хочу	xɐtɕu
+цветок	tsvʲɪtok
+читать	tɕɪtatʲ
+что	ʂto
+чёрный	tɕɵrnɨj
+шапка	ʂapkə
+штаны	ʂtɐnɨ
+это	ɛtə
+я	ja
+яблоко	jabɫəkə

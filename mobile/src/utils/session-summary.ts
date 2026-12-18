@@ -21,7 +21,7 @@ export interface SessionSummary {
   stars: number;
 }
 
-/** 3 stars for a clean attempt, fewer as accuracy drops. */
+/** 3 stars for a clean attempt, fewer as accuracy drops, none when little of the word was heard. */
 export function accuracyToStars(accuracy: number | null, isCorrect: boolean): number {
   if (accuracy === null) {
     return isCorrect ? 3 : 1;
@@ -32,7 +32,11 @@ export function accuracyToStars(accuracy: number | null, isCorrect: boolean): nu
   if (accuracy >= 60) {
     return 2;
   }
-  return 1;
+  if (accuracy >= 30) {
+    return 1;
+  }
+  // Under a third of the sounds right: most likely another word, or nothing.
+  return 0;
 }
 
 /** A word's score, 0–100. */

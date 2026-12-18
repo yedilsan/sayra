@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from sayra_phones import debug
 from sayra_phones.analyzer import UnknownWordError, analyze
 from sayra_phones.audio import load_audio
-from sayra_phones.languages import PLANNED, SUPPORTED, English, normalize_code
+from sayra_phones.languages import PLANNED, SUPPORTED, English, Kazakh, Russian, normalize_code
 from sayra_phones.recognizer import ZipaRecognizer
 from sayra_phones.speech import loudest_rms, too_quiet
 
@@ -66,10 +66,24 @@ def get_english() -> English:
     return English(CMUDICT_PATH)
 
 
+@lru_cache(maxsize=1)
+def get_russian() -> Russian:
+    return Russian()
+
+
+@lru_cache(maxsize=1)
+def get_kazakh() -> Kazakh:
+    return Kazakh()
+
+
 def get_language(code: str):
     code = normalize_code(code)
     if code == "en":
         return get_english()
+    if code == "ru":
+        return get_russian()
+    if code == "kk":
+        return get_kazakh()
     if code in PLANNED:
         raise HTTPException(422, f"language '{code}' is planned but not supported yet")
     raise HTTPException(422, f"unknown language '{code}'")
@@ -81,6 +95,8 @@ async def lifespan(_app: FastAPI):
     try:
         get_recognizer()
         get_english()
+        get_russian()
+        get_kazakh()
     except FileNotFoundError as exc:
         print(f"[phone-service] {exc}")
     yield
@@ -95,6 +111,11 @@ def health() -> dict:
     try:
         status["model"] = get_recognizer().name
         status["lexiconWords"] = get_english().lexicon_size
+        status["lexiconWordsByLanguage"] = {
+            "en": get_english().lexicon_size,
+            "ru": get_russian().lexicon_size,
+            "kk": get_kazakh().lexicon_size,
+        }
         status["status"] = "ok"
     except FileNotFoundError as exc:
         status["status"] = "missing-assets"

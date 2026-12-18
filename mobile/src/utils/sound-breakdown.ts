@@ -1,13 +1,15 @@
 /**
- * Turns the per-sound result from the pronunciation engine (ZIPA, English) into
- * something a child and a parent can read: the word split into letter groups, one group
- * per sound, each marked "clear" or "practise", plus readable letters for what was heard.
+ * Turns the per-sound result from the pronunciation engine (ZIPA) into something a child
+ * and a parent can read: the word split into letter groups, one group per sound, each
+ * marked "clear" or "practise", plus readable letters for what was heard.
  *
- * The engine speaks ARPAbet ("R", "AE1") for the expected sounds and IPA ("w", "tʃ") for
- * what it heard. Neither means anything to a parent, so both are shown as plain letters
- * ("r", "w", "ch"). Pure functions, no React, so they can be tested with `node --test`.
+ * For English the engine speaks ARPAbet ("R", "AE1") for the expected sounds and IPA
+ * ("w", "tʃ") for what it heard. Neither means anything to a parent, so both are shown as
+ * plain letters ("r", "w", "ch"). For Russian and Kazakh each expected sound comes with
+ * the letters that spell it ("р", "я"), and heard IPA is shown in Cyrillic ("л").
+ * Pure functions, no React, so they can be tested with `node --test`.
  */
-import type { PronunciationFeedback } from '@/types';
+import type { Lang, PronunciationFeedback } from '@/types';
 
 export type SoundStatus = 'correct' | 'substituted' | 'deleted';
 
@@ -101,6 +103,88 @@ export function ipaLabel(ipa: string): string {
     out += 'r';
   }
   return out || `/${ipa}/`;
+}
+
+// Heard IPA -> Cyrillic letters, for Russian and Kazakh results. Longest first.
+const CYRILLIC_COMMON: [string, string][] = [
+  ['tʃ', 'ч'], ['tɕ', 'ч'], ['ts', 'ц'], ['dʒ', 'дж'], ['dz', 'дз'],
+  ['a', 'а'], ['ɑ', 'а'], ['ɐ', 'а'], ['ʌ', 'а'], ['ɒ', 'а'], ['o', 'о'], ['ɔ', 'о'],
+  ['e', 'е'], ['ɛ', 'э'], ['i', 'и'], ['p', 'п'], ['b', 'б'], ['t', 'т'], ['d', 'д'],
+  ['k', 'к'], ['c', 'к'], ['g', 'г'], ['ɡ', 'г'], ['ɟ', 'г'], ['f', 'ф'], ['ɸ', 'ф'],
+  ['v', 'в'], ['ʋ', 'в'], ['β', 'в'], ['w', 'у'], ['s', 'с'], ['z', 'з'], ['ʃ', 'ш'],
+  ['ʂ', 'ш'], ['ʒ', 'ж'], ['ʐ', 'ж'], ['ʑ', 'ж'], ['ɕ', 'щ'], ['m', 'м'], ['n', 'н'],
+  ['ɲ', 'нь'], ['l', 'л'], ['ɫ', 'л'], ['ʎ', 'ль'], ['r', 'р'], ['ɾ', 'р'], ['j', 'й'],
+  ['ʝ', 'й'], ['ʔ', '-'],
+];
+const CYRILLIC_LABEL: Partial<Record<Lang, [string, string][]>> = {
+  RU: [
+    ...CYRILLIC_COMMON,
+    ['æ', 'я'], ['ɵ', 'ё'], ['ø', 'ё'], ['u', 'у'], ['ʊ', 'у'], ['ʉ', 'ю'], ['y', 'ю'],
+    ['ɨ', 'ы'], ['ɯ', 'ы'], ['ɪ', 'и'], ['ə', 'а'], ['x', 'х'], ['χ', 'х'], ['h', 'х'],
+    ['ŋ', 'нг'], ['ʁ', 'горловое р'], ['ʀ', 'горловое р'], ['ɹ', 'английское r'],
+    ['θ', 'с'], ['ð', 'з'], ['q', 'к'],
+  ],
+  KZ: [
+    ...CYRILLIC_COMMON,
+    ['æ', 'ә'], ['ɵ', 'ө'], ['ø', 'ө'], ['œ', 'ө'], ['u', 'у'], ['ʊ', 'ұ'], ['ʉ', 'ү'],
+    ['ʏ', 'ү'], ['y', 'ү'], ['ɨ', 'ы'], ['ɯ', 'ы'], ['ɤ', 'ы'], ['ɘ', 'ы'], ['ə', 'ы'],
+    ['ɪ', 'і'], ['q', 'қ'], ['ɢ', 'ғ'], ['ʁ', 'ғ'], ['ɣ', 'ғ'], ['ʀ', 'ғ'], ['χ', 'х'],
+    ['x', 'х'], ['ħ', 'х'], ['h', 'һ'], ['ɦ', 'һ'], ['ŋ', 'ң'], ['ɴ', 'ң'],
+    ['ɹ', 'ағылшын r'], ['θ', 'с'], ['ð', 'з'],
+  ],
+};
+
+/** Languages whose results carry each sound's letters and are labelled in Cyrillic. */
+export function usesCyrillicLabels(lang: Lang | undefined): boolean {
+  return lang !== undefined && CYRILLIC_LABEL[lang] !== undefined;
+}
+
+/** Heard IPA -> Cyrillic for Russian and Kazakh ("ʂ" -> "ш", "lʲ" -> "ль" in Russian). */
+export function cyrillicLabel(ipa: string, lang: Lang): string {
+  const table = CYRILLIC_LABEL[lang];
+  if (!table) return ipaLabel(ipa);
+  let rest = ipa.normalize('NFD').replace(/[̀-ͯːˑˈˌʰʷˠˤ˞̩̯]/g, '');
+  let out = '';
+  while (rest.length > 0) {
+    if (rest.startsWith('ʲ')) {
+      // Softness is spelled with ь in Russian; Kazakh has no soft pairs.
+      if (lang === 'RU' && out && !out.endsWith('ь')) out += 'ь';
+      rest = rest.slice(1);
+      continue;
+    }
+    const hit = table.find(([sym]) => rest.startsWith(sym));
+    if (!hit) return `/${ipa}/`;
+    out += hit[1];
+    rest = rest.slice(hit[0].length);
+  }
+  return out || `/${ipa}/`;
+}
+
+/**
+ * Letter groups straight from the engine (Russian, Kazakh): each sound brings the letters
+ * that spell it; a sound with no letters of its own (the а in я = й + а) shares the group
+ * before it. Null when the letters do not spell the word.
+ */
+export function chunksFromLetters(word: string, letters: string[]): WordChunk[] | null {
+  if (letters.join('').toLowerCase() !== word.toLowerCase().replace(/\s+/g, '')) {
+    return null;
+  }
+  const chunks: WordChunk[] = [];
+  let pos = 0;
+  letters.forEach((text, index) => {
+    if (!text) {
+      if (chunks.length === 0) chunks.push({ text: '', soundIndices: [] });
+      chunks[chunks.length - 1].soundIndices.push(index);
+      return;
+    }
+    while (/\s/.test(word[pos] ?? '')) {
+      chunks.push({ text: word[pos], soundIndices: [] });
+      pos += 1;
+    }
+    chunks.push({ text: word.slice(pos, pos + text.length), soundIndices: [index] });
+    pos += text.length;
+  });
+  return chunks;
 }
 
 // How each English sound can be spelled. Used to split a word into letter groups.
@@ -304,11 +388,13 @@ export function spellSounds(word: string, phones: string[]): WordChunk[] | null 
 
 /**
  * The per-sound view of one attempt, or null when the result has no per-sound data
- * (the speech-to-text path used for Russian, Kazakh and Japanese).
+ * (the speech-to-text path, used for languages not sent to ZIPA). `lang` picks Cyrillic
+ * labels and the engine's own letter groups for Russian and Kazakh.
  */
 export function buildSoundBreakdown(
   word: string,
   feedback: PronunciationFeedback | null | undefined,
+  lang?: Lang,
 ): SoundBreakdown | null {
   const expected = feedback?.expected;
   const alignment = feedback?.alignment;
@@ -325,6 +411,12 @@ export function buildSoundBreakdown(
     }
   }
 
+  const cyrillic = lang !== undefined && usesCyrillicLabels(lang);
+  const heardText = (ipa: string) => (cyrillic ? cyrillicLabel(ipa, lang as Lang) : ipaLabel(ipa));
+  const letters = cyrillic && expected.every((item) => typeof item.letters === 'string')
+    ? expected.map((item) => item.letters as string)
+    : null;
+
   const sounds: WordSound[] = expected.map((item, index) => {
     const entry = byIndex.get(index);
     const status: SoundStatus =
@@ -332,30 +424,35 @@ export function buildSoundBreakdown(
     const isTarget = targetIndices.has(index);
     return {
       index,
-      phone: stripStress(item.phone),
-      label: phoneLabel(item.phone),
+      phone: cyrillic ? item.phone : stripStress(item.phone),
+      label: cyrillic
+        ? (letters?.[index] || cyrillicLabel(item.ipa ?? item.phone, lang as Lang)).toLowerCase()
+        : phoneLabel(item.phone),
       status,
-      heardLabel: entry?.heard ? ipaLabel(entry.heard) : null,
+      heardLabel: entry?.heard ? heardText(entry.heard) : null,
       isTarget,
       graded: target ? isTarget : true,
     };
   });
 
-  const phones = expected.map((item) => item.phone);
-  const spelled = spellSounds(word, phones);
+  const spelled = letters
+    ? chunksFromLetters(word, letters)
+    : cyrillic
+      ? null
+      : spellSounds(word, expected.map((item) => item.phone));
   const chunks =
     spelled ?? sounds.map((s) => ({ text: s.label, soundIndices: [s.index] }));
 
   const extra = alignment
     .filter((entry) => entry.status === 'inserted' && entry.heard)
-    .map((entry) => ipaLabel(entry.heard as string));
+    .map((entry) => heardText(entry.heard as string));
 
   return {
     sounds,
     chunks,
     spelled: spelled !== null,
     extra,
-    heard: (feedback.heard ?? []).map(ipaLabel),
+    heard: (feedback.heard ?? []).map(heardText),
     targetSound: target?.sound ?? null,
   };
 }

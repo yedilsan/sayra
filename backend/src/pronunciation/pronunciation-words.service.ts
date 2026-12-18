@@ -109,7 +109,8 @@ export class PronunciationWordsService {
     if (!this.zipaLanguages.has(language) || words.length === 0) {
       return words;
     }
-    // ZIPA can only score words in its dictionary (CMUdict for English).
+    // ZIPA can only score words in its dictionary (CMUdict for English, the word lists
+    // in phone-service/sayra_phones/languages/data for Russian and Kazakh).
     try {
       const known = new Set(
         await this.phoneService.knownWords(

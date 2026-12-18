@@ -1,0 +1,164 @@
+# Kazakh words Say Ra uses. A line is read by the rules in kk.py (Kazakh spelling is
+# close to speech). Where the rules are wrong, the pronunciation is written by hand
+# after a tab: letters=phone groups (letters=phone+phone for two sounds, letters= for a
+# silent letter). Several pronunciations are separated by " | "; "@" is the one the
+# rules give. Every accepted pronunciation counts as right.
+
+# AAC cards: people
+ана
+әке
+әже
+ата
+дос
+тәрбиеші
+дәрігер
+мен
+сен
+ол
+біз
+кім
+# AAC cards: greetings
+сәлем
+рахмет
+өтінемін
+кешір
+# AAC cards: food
+су
+сүт
+шырын
+нан
+алма
+банан
+ботқа
+печенье
+кәмпит
+ірімшік
+жеу
+ішу
+# AAC cards: animals
+мысық
+ит
+құс
+балық
+ат
+сиыр
+қоян
+аю
+# AAC cards: body
+бас
+іш
+қол
+аяқ
+көз
+құлақ
+тіс
+мұрын
+ауыз
+ауырады
+# AAC cards: clothes
+күртеше
+шалбар
+шұлық
+көйлек
+аяқкиім
+# AAC cards: toys and objects
+доп
+қуыршақ
+көлікше
+кітап
+қарындаш
+телефон
+текшелер
+ойнау
+бұл
+менің
+сенің
+басқа
+шам
+машина
+# AAC cards: home and places
+төсек
+үстел
+орындық
+есік
+терезе
+дәретхана
+ванна
+асхана
+ұйықтау
+отыру
+тұру
+ашу
+үй
+балабақша
+көше
+дүкен
+саябақ
+аурухана
+қайда
+онда
+мұнда
+# AAC cards: actions
+жуу
+киіну
+оқу
+жүгіру
+секіру
+құлау
+қалаймын
+бер
+тағы
+жоқ
+иә
+тоқта
+көмектес
+қарау
+тыңдау
+істеу
+не
+неге
+қалай
+болады
+болмайды
+# AAC cards: feelings
+көңілді
+жалықты
+қорқынышты
+жылы
+суық
+шаршадым
+ашықтым
+қуаныш
+мұң
+# AAC cards: nature and transport
+күн
+жаңбыр	@ | ж=ʒ а=ɑ ң=m б=b ы=ə р=r
+қар
+жел
+аспан
+ағаш
+гүл
+көлік
+автобус	@ | а=ɑ в=f т=t о=o б=b у=u с=s
+ұшақ
+пойыз
+велосипед	@ | в=v е=e л=l о=o с=s и=i п=p е=e д=t | в=v е=ɪ л=l о=ɑ с=s и=i п=p е=e д=t
+# AAC cards: colours, numbers, time
+қызыл
+көк
+сары
+жасыл
+қара
+ақ
+бір
+екі
+үш
+көп
+аз
+қазір
+кейін
+таң
+түн
+бүгін
+ертең
+қашан

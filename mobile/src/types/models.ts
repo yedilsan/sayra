@@ -106,7 +106,8 @@ export interface PronunciationFeedback {
   /** "zipa" scores sound by sound (English); "whisper" only compares the transcript. */
   engine?: 'whisper' | 'zipa';
   /** ZIPA: the word's sounds, e.g. [{ phone: "R", ipa: "ɹ" }, { phone: "AE1", ipa: "æ" }]. */
-  expected?: { phone: string; ipa: string }[];
+  /** `letters`: the letters of the word that spell this sound (Russian, Kazakh). */
+  expected?: { phone: string; ipa: string; letters?: string }[];
   /** ZIPA: what was heard, sound by sound, in IPA. */
   heard?: string[];
   /** ZIPA: each expected sound matched with what was heard in its place. */

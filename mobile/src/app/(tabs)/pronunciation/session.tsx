@@ -202,8 +202,8 @@ export default function PronunciationSessionScreen() {
   const accuracy = typeof feedback?.accuracy === 'number' ? Math.round(feedback.accuracy) : null;
   const stars = accuracyToStars(accuracy, feedback?.isCorrect ?? false);
   const breakdown = useMemo(
-    () => (item && feedback ? buildSoundBreakdown(item.word, feedback) : null),
-    [item, feedback],
+    () => (item && feedback ? buildSoundBreakdown(item.word, feedback, lang) : null),
+    [item, feedback, lang],
   );
   const showSounds = phase === 'result' && feedback !== null && item !== undefined;
 

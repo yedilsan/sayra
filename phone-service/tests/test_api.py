@@ -88,7 +88,7 @@ def test_unknown_word_is_422(client):
 
 def test_planned_language_is_422(client):
     res = client.post(
-        "/analyze", data={"word": "рыба", "language": "RU"}, files={"audio": ("a.wav", tone_wav(), "audio/wav")}
+        "/analyze", data={"word": "ねこ", "language": "JA"}, files={"audio": ("a.wav", tone_wav(), "audio/wav")}
     )
     assert res.status_code == 422
     assert "planned" in res.json()["detail"]
@@ -122,7 +122,10 @@ def test_nothing_word_like_heard_is_no_speech(client):
 
 
 def test_health(client):
-    assert client.get("/health").json()["status"] == "ok"
+    body = client.get("/health").json()
+    assert body["status"] == "ok"
+    assert body["languages"] == ["en", "ru", "kk"]
+    assert body["lexiconWordsByLanguage"]["ru"] > 100
 
 
 def test_lexicon_known_splits_words_the_service_can_score(client):
@@ -136,8 +139,47 @@ def test_lexicon_known_splits_words_the_service_can_score(client):
 
 
 def test_lexicon_known_rejects_unsupported_language(client):
-    r = client.post("/lexicon/known", json={"language": "ru", "words": ["мама"]})
+    r = client.post("/lexicon/known", json={"language": "ja", "words": ["ねこ"]})
     assert r.status_code == 422
+
+
+def test_lexicon_known_russian_and_kazakh(client):
+    r = client.post("/lexicon/known", json={"language": "RU", "words": ["Мама", "ракета", "абракадабра", "р"]})
+    assert r.status_code == 200
+    assert r.json() == {"language": "ru", "known": ["Мама", "ракета"], "unknown": ["абракадабра", "р"]}
+    r = client.post("/lexicon/known", json={"language": "RU", "words": ["бараба\u0301н", "барабан"]})
+    assert r.json() == {"language": "ru", "known": ["бараба\u0301н"], "unknown": ["барабан"]}
+    r = client.post("/lexicon/known", json={"language": "KZ", "words": ["Қоян", "Ана", "hello", "қ"]})
+    assert r.json() == {"language": "kk", "known": ["Қоян", "Ана"], "unknown": ["hello", "қ"]}
+
+
+def test_analyze_russian(client):
+    client.fake.recognize = lambda samples: list("▁lɨbə")
+    res = client.post(
+        "/analyze",
+        data={"word": "рыба", "language": "RU", "target": "р"},
+        files={"audio": ("recording.m4a", tone_wav(), "audio/m4a")},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["language"] == "ru"
+    assert body["score"] == 0.0
+    assert body["expected"][0] == {"phone": "r", "ipa": "r", "letters": "р"}
+    assert body["feedback"] == "Хорошая попытка! В слове «рыба» звук «р» прозвучал как «л»."
+
+
+def test_analyze_kazakh(client):
+    client.fake.recognize = lambda samples: list("▁qojɑn")
+    res = client.post(
+        "/analyze",
+        data={"word": "қоян", "language": "KZ"},
+        files={"audio": ("recording.m4a", tone_wav(), "audio/m4a")},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["language"] == "kk"
+    assert body["isCorrect"] is True
+    assert [e["letters"] for e in body["expected"]] == ["қ", "о", "я", "", "н"]
 
 
 def test_analyze_with_target_scores_only_that_sound(client):

@@ -9,6 +9,8 @@ test('stars for one try', () => {
   assert.equal(accuracyToStars(85, false), 3);
   assert.equal(accuracyToStars(70, true), 2);
   assert.equal(accuracyToStars(40, true), 1);
+  assert.equal(accuracyToStars(30, false), 1);
+  assert.equal(accuracyToStars(20, false), 0); // another word: no star
   assert.equal(accuracyToStars(null, true), 3);
   assert.equal(accuracyToStars(null, false), 1);
 });

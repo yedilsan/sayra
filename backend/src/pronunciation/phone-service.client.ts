@@ -28,7 +28,8 @@ export interface PhoneError {
 export interface PhoneAnalysis {
   word: string;
   language: string;
-  expected: { phone: string; ipa: string }[];
+  /** `letters`: the letters of the word that spell this sound (Russian, Kazakh). */
+  expected: { phone: string; ipa: string; letters?: string }[];
   heard: string[];
   alignment: PhoneAlignment[];
   errors: PhoneError[];
