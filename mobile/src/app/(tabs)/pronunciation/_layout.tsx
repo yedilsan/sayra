@@ -9,6 +9,7 @@ export default function PronunciationLayout() {
       <Stack.Screen name="sounds" />
       <Stack.Screen name="daily" />
       <Stack.Screen name="session" />
+      <Stack.Screen name="listen" />
     </Stack>
   );
 }

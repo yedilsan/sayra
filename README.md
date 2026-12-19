@@ -332,6 +332,13 @@ the tongue or lips, picked like the profile's mistake tips. After three misses i
 short rest. Only ready phrases in the four languages, no AI and no keys; Ra stays quiet during the
 sound check. The rules are in `mobile/src/utils/ra-coach.ts`.
 
+**Listen and pick.** A game for hearing sounds apart, before and alongside saying them. The adult
+covers their mouth and says one word of a pair that differs by one sound ("крыса" or "крыша",
+"rock" or "lock"); the child taps the picture. Eight words a game, every pair before any repeats;
+the end shows each pair of sounds and which ones were mixed up. The parent's voice is the sound, so
+there are no recordings and no keys. Word pairs for EN, RU, KZ and JA are in
+`mobile/src/content/listening-game.ts`; no backend change.
+
 #### Russian and Kazakh
 
 Every word the app uses (AAC cards, "Words" and "Picture" lists) is in a word list:

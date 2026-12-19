@@ -313,5 +313,26 @@
       "dropped": "Say the word slowly and stretch this sound.",
       "general": "Say it slowly, slowly. You can do it!"
     }
+  },
+  "listen": {
+    "title": "Listen and pick",
+    "tileCaption": "An adult says a word, the child picks the picture. Trains hearing sounds apart.",
+    "contrast": "Sounds: {{contrast}}",
+    "forAdult": "For the adult",
+    "sayHint": "Cover your mouth with your hand so the child can’t see your lips, and say clearly:",
+    "said": "I said it",
+    "ask": "Which one did you hear? Tap the picture!",
+    "right": "Yes! You heard it right!",
+    "wrong": "It was “{{word}}”. Listen again next time!",
+    "next": "Next",
+    "finish": "Finish",
+    "doneTitle": "Well listened!",
+    "doneScore": "Picked right: {{correct}} of {{total}}.",
+    "doneContrast": "{{contrast}}: {{correct}} of {{total}}",
+    "doneHard": "Mixed up: {{contrasts}}. Play these again: hearing a sound apart helps to say it.",
+    "doneAllClear": "No sounds mixed up this time.",
+    "again": "Play again",
+    "back": "Done",
+    "empty": "There are no word pairs for this language yet."
   }
 }

@@ -9,6 +9,7 @@ import { SpecialistHintCard } from '@/components/SpecialistHintCard';
 import { SpeechBubble } from '@/components/SpeechBubble';
 import { DAILY_ROUNDS } from '@/content/daily-lesson';
 import { PRONUNCIATION_TYPE_IDS, type PronunciationTypeId } from '@/content/pronunciation-word-bank';
+import { listenPairs } from '@/content/listening-game';
 import { buildSoundCheckItems } from '@/content/sound-check';
 import { getSoundPractices, TRIES_PER_RUN, usesSoundSteps } from '@/content/sound-practice';
 import { useDailyLesson } from '@/hooks/useDailyLesson';
@@ -103,6 +104,17 @@ export default function PronunciationTypesScreen() {
             color="sun"
             style={styles.tile}
             onPress={() => router.push('/pronunciation/session?type=check')}
+          />
+        ) : null}
+        {listenPairs(lang).length > 0 ? (
+          // Telling sounds apart by ear comes before saying them.
+          <CategoryTile
+            title={t('listen.title')}
+            caption={t('listen.tileCaption')}
+            icon="headphones"
+            color="mint"
+            style={styles.tile}
+            onPress={() => router.push('/pronunciation/listen')}
           />
         ) : null}
         {PRONUNCIATION_TYPE_IDS.map((typeId) => (
