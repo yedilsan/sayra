@@ -7,8 +7,11 @@ import type { IconName } from '@/components/Icon';
 import { Mascot } from '@/components/Mascot';
 import { SpeechBubble } from '@/components/SpeechBubble';
 import { PRONUNCIATION_TYPE_IDS, type PronunciationTypeId } from '@/content/pronunciation-word-bank';
-import { usesSoundSteps } from '@/content/sound-practice';
+import { buildSoundCheckItems } from '@/content/sound-check';
+import { getSoundPractices, usesSoundSteps } from '@/content/sound-practice';
+import { useSoundChecks } from '@/hooks/useProgress';
 import { useAuthStore } from '@/store/auth-store';
+import { useChildStore } from '@/store/child-store';
 import { colors, spacing, type, type KidColorName } from '@/theme';
 
 const TYPE_VISUALS: Record<PronunciationTypeId, { icon: IconName; color: KidColorName }> = {
@@ -21,6 +24,10 @@ export default function PronunciationTypesScreen() {
   const { t } = useTranslation();
   const lang = useAuthStore((state) => state.user?.language ?? 'EN');
   const soundSteps = usesSoundSteps(lang);
+  const activeChildId = useChildStore((state) => state.activeChildId);
+  const checks = useSoundChecks(activeChildId, lang);
+  const lastCheck = checks.data?.[0];
+  const checkWords = buildSoundCheckItems(getSoundPractices(lang)).length;
 
   function open(typeId: PronunciationTypeId) {
     // "Sounds" first asks which sound, then goes through syllables and words.
@@ -53,6 +60,23 @@ export default function PronunciationTypesScreen() {
       </View>
 
       <View style={styles.list}>
+        {checkWords > 0 ? (
+          // The sound check comes first: it shows which sounds to practise.
+          <CategoryTile
+            title={t('pronunciation.typeCheck')}
+            caption={
+              lastCheck
+                ? t('pronunciation.checkLastDone', {
+                    date: new Date(lastCheck.createdAt).toLocaleDateString(),
+                  })
+                : t('pronunciation.typeCheckDesc', { count: checkWords })
+            }
+            icon="stethoscope"
+            color="sun"
+            style={styles.tile}
+            onPress={() => router.push('/pronunciation/session?type=check')}
+          />
+        ) : null}
         {PRONUNCIATION_TYPE_IDS.map((typeId) => (
           <CategoryTile
             key={typeId}

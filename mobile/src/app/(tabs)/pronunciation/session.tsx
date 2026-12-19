@@ -12,7 +12,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { recordSoundLadderRun, type SoundLadderResult } from '@/api/progress';
+import {
+  recordSoundCheck,
+  recordSoundLadderRun,
+  type SoundLadderResult,
+} from '@/api/progress';
 import { analyzePronunciation } from '@/api/pronunciation';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -20,10 +24,18 @@ import { Mascot } from '@/components/Mascot';
 import { ProgressSegments } from '@/components/ProgressSegments';
 import { RecordButton, type RecordPhase } from '@/components/RecordButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SoundCheckSummary } from '@/components/SoundCheckSummary';
 import { ParentDetails, WordSounds } from '@/components/SoundResult';
 import { Stars } from '@/components/Stars';
-import { type PronunciationTypeId } from '@/content/pronunciation-word-bank';
-import { getSoundPractice, type SoundStep } from '@/content/sound-practice';
+import { type PronunciationItem, type PronunciationTypeId } from '@/content/pronunciation-word-bank';
+import { buildSoundCheckItems, summarizeSoundCheck } from '@/content/sound-check';
+import {
+  displayWord,
+  getSoundPractice,
+  getSoundPractices,
+  type SoundStep,
+} from '@/content/sound-practice';
+import { useActiveChild } from '@/hooks/useActiveChild';
 import { useSoundLadders } from '@/hooks/useProgress';
 import { usePronunciationItems } from '@/hooks/usePronunciationItems';
 import { useAuthStore } from '@/store/auth-store';
@@ -40,7 +52,11 @@ import { buildSoundBreakdown } from '@/utils/sound-breakdown';
 
 export default function PronunciationSessionScreen() {
   const { t } = useTranslation();
-  const { type, sound } = useLocalSearchParams<{ type: PronunciationTypeId; sound?: string }>();
+  // `type=check` is the sound check: a few words for every sound, then a map of the sounds.
+  const { type, sound } = useLocalSearchParams<{
+    type: PronunciationTypeId | 'check';
+    sound?: string;
+  }>();
   const lang = useAuthStore((state) => state.user?.language ?? 'EN');
   const activeChildId = useChildStore((state) => state.activeChildId);
 
@@ -68,7 +84,21 @@ export default function PronunciationSessionScreen() {
     };
   }, []);
 
-  const typeId: PronunciationTypeId = type ?? 'sounds';
+  const isCheck = type === 'check';
+  const typeId: PronunciationTypeId = !type || type === 'check' ? 'sounds' : type;
+  const activeChild = useActiveChild();
+  const checkItems = useMemo<PronunciationItem[] | null>(
+    () =>
+      isCheck
+        ? buildSoundCheckItems(getSoundPractices(lang)).map((entry) => ({
+            word: displayWord(entry.word),
+            targetWord: entry.word,
+            step: entry.step,
+            targetSound: entry.targetSound,
+          }))
+        : null,
+    [isCheck, lang],
+  );
   const soundPractice = typeId === 'sounds' ? getSoundPractice(lang, sound) : undefined;
   const ladders = useSoundLadders(soundPractice ? activeChildId : null, lang);
   // Without a child or a working server the run starts at the first step.
@@ -86,7 +116,7 @@ export default function PronunciationSessionScreen() {
     sound,
     runStep ?? 0,
   );
-  const items = waitingForLadder ? [] : runItems;
+  const items = checkItems ?? (waitingForLadder ? [] : runItems);
   const item = items.length > 0 ? items[index % items.length] : undefined;
   const isReviewRun = !!soundPractice && runStep !== null && runStep >= soundPractice.steps.length;
   const isPictureType = typeId === 'picture';
@@ -205,6 +235,7 @@ export default function PronunciationSessionScreen() {
     if (isLastItem) {
       setFinished(true);
       void saveLadderRun();
+      void saveSoundCheck();
       return;
     }
     setIndex((prev) => prev + 1);
@@ -234,6 +265,21 @@ export default function PronunciationSessionScreen() {
       });
     } catch {
       // The run still counts for the parent's progress; the ladder just stays where it was.
+    }
+  }
+
+  /** Keeps the sound check, so the parent can look back and the report can use it. */
+  async function saveSoundCheck() {
+    if (!checkItems || !activeChildId) {
+      return;
+    }
+    try {
+      await recordSoundCheck(activeChildId, lang, summarizeSoundCheck(checkItems, results));
+      void queryClient.invalidateQueries({
+        queryKey: ['progress', activeChildId, 'sound-checks', lang],
+      });
+    } catch {
+      // The map is still shown; it just isn't kept.
     }
   }
 
@@ -269,8 +315,9 @@ export default function PronunciationSessionScreen() {
   );
   const showSounds = phase === 'result' && feedback !== null && item !== undefined;
 
-  const headerLabel =
-    isSoundSteps && item?.targetSound
+  const headerLabel = isCheck
+    ? t('pronunciation.typeCheck')
+    : isSoundSteps && item?.targetSound
       ? `${typeLabels[typeId]} · ${item.targetSound}`
       : typeLabels[typeId];
 
@@ -302,6 +349,38 @@ export default function PronunciationSessionScreen() {
         ? t('pronunciation.ladderReview')
         : t('pronunciation.ladderStep', { step: runStep + 1, steps: soundPractice.steps.length })
       : null;
+
+  if (finished && checkItems) {
+    return (
+      <ScrollView contentContainerStyle={styles.content}>
+        <ScreenHeader backLabel={headerLabel} />
+        <SoundCheckSummary
+          lang={lang}
+          results={summarizeSoundCheck(checkItems, results)}
+          childAge={activeChild?.age}
+          onPractice={(practiceSound) =>
+            router.push(
+              `/pronunciation/session?type=sounds&sound=${encodeURIComponent(practiceSound)}`,
+            )
+          }
+        />
+        <View style={styles.resultButtons}>
+          <Button
+            variant="secondary"
+            label={t('pronunciation.again')}
+            onPress={handleRestart}
+            style={styles.flexButton}
+          />
+          <Button
+            variant="kid"
+            label={t('pronunciation.finish')}
+            onPress={() => router.back()}
+            style={styles.flexButton}
+          />
+        </View>
+      </ScrollView>
+    );
+  }
 
   if (finished) {
     const summary = summarizeSession(results, items.length);
@@ -388,7 +467,8 @@ export default function PronunciationSessionScreen() {
 
       <Card style={styles.promptCard}>
         {ladderLabel ? <Text style={styles.ladderLabel}>{ladderLabel}</Text> : null}
-        {isSoundSteps && item?.step ? (
+        {isCheck ? <Text style={styles.ladderLabel}>{t('pronunciation.checkHint')}</Text> : null}
+        {isSoundSteps && !isCheck && item?.step ? (
           <Text style={styles.stepLabel}>{stepLabels[item.step]}</Text>
         ) : null}
         <Text style={styles.promptLabel}>

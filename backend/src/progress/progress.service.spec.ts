@@ -143,3 +143,35 @@ describe('ProgressService sound ladder', () => {
     expect(result).toMatchObject({ step: 0, streak: 1, passed: true });
   });
 });
+
+describe('ProgressService sound check', () => {
+  it('gives each sound its level and keeps one line per sound', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'k1' });
+    const prisma = { soundCheck: { create } } as unknown as PrismaService;
+    const findOwned = jest.fn().mockResolvedValue({ id: 'c1' });
+    const children = { findOwned } as unknown as ChildrenService;
+    const service = new ProgressService(prisma, children);
+
+    await service.recordSoundCheck('u1', 'c1', {
+      language: Lang.RU,
+      results: [
+        { sound: 'р', correct: 0, total: 4 },
+        { sound: 'с', correct: 4, total: 4 },
+        { sound: 'ш', correct: 2, total: 4 },
+        { sound: 'р', correct: 1, total: 4 },
+      ],
+    });
+
+    expect(findOwned).toHaveBeenCalledWith('c1', 'u1');
+    const [[args]] = create.mock.calls as [[{ data: unknown }]];
+    expect(args.data).toEqual({
+      childId: 'c1',
+      language: Lang.RU,
+      results: [
+        { sound: 'р', correct: 1, total: 4, level: 'unstable' },
+        { sound: 'с', correct: 4, total: 4, level: 'clear' },
+        { sound: 'ш', correct: 2, total: 4, level: 'unstable' },
+      ],
+    });
+  });
+});

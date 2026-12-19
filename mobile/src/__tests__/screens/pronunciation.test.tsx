@@ -2,6 +2,7 @@ import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { requestRecordingPermissionsAsync, setAudioModeAsync } from 'expo-audio';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import * as childrenApi from '@/api/children';
 import * as progressApi from '@/api/progress';
 import * as pronunciationApi from '@/api/pronunciation';
 import PronunciationTypesScreen from '@/app/(tabs)/pronunciation';
@@ -9,7 +10,7 @@ import PronunciationSessionScreen from '@/app/(tabs)/pronunciation/session';
 import SoundsScreen from '@/app/(tabs)/pronunciation/sounds';
 import { getPronunciationItems } from '@/content/pronunciation-word-bank';
 import { useChildStore } from '@/store/child-store';
-import { renderWithQuery, resetStores, signIn } from '@/test-utils';
+import { makeChild, renderWithQuery, resetStores, signIn } from '@/test-utils';
 import type { PronunciationFeedback, PronunciationSession } from '@/types';
 
 const mockRecorder = {
@@ -32,7 +33,10 @@ jest.mock('expo-router', () => ({
 jest.mock('@/api/progress', () => ({
   getSoundLadders: jest.fn(),
   recordSoundLadderRun: jest.fn(),
+  getSoundChecks: jest.fn(),
+  recordSoundCheck: jest.fn(),
 }));
+jest.mock('@/api/children', () => ({ getChildren: jest.fn() }));
 jest.mock('@/api/pronunciation', () => ({
   analyzePronunciation: jest.fn(),
   getPronunciationWords: jest.fn(),
@@ -87,6 +91,14 @@ beforeEach(() => {
   jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'sounds', sound: 'r' });
   jest.mocked(pronunciationApi.analyzePronunciation).mockResolvedValue(sessionWith({}));
   jest.mocked(progressApi.getSoundLadders).mockResolvedValue([]);
+  jest.mocked(progressApi.getSoundChecks).mockResolvedValue([]);
+  jest.mocked(progressApi.recordSoundCheck).mockImplementation(async (_child, language, results) => ({
+    id: 'check-1',
+    language,
+    results: results.map((entry) => ({ ...entry, level: 'clear' as const })),
+    createdAt: '2026-12-18T10:00:00.000Z',
+  }));
+  jest.mocked(childrenApi.getChildren).mockResolvedValue([makeChild({ age: 4 })]);
   jest
     .mocked(progressApi.recordSoundLadderRun)
     .mockResolvedValue({ sound: 'r', step: 0, streak: 1, move: 'stay', passed: true });
@@ -96,6 +108,13 @@ describe('pronunciation types screen', () => {
   it('in English sends "Sounds" to the sound picker and the rest to a session', async () => {
     const user = userEvent.setup();
     await renderWithQuery(<PronunciationTypesScreen />);
+
+    // The sound check comes first: 4 words for each of the 5 English sounds.
+    expect(
+      screen.getByText('20 words: see which sounds are clear and which to practise.'),
+    ).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Sound check' }));
+    expect(router.push).toHaveBeenLastCalledWith('/pronunciation/session?type=check');
 
     expect(screen.getByText('One sound at a time: syllables, then words.')).toBeOnTheScreen();
 
@@ -539,5 +558,124 @@ describe('pronunciation session', () => {
     expect(screen.getByText('what is this?')).toBeOnTheScreen();
     expect(screen.getByText('Name the Picture')).toBeOnTheScreen();
     expect(pronunciationApi.getPronunciationWords).not.toHaveBeenCalled();
+  });
+});
+
+describe('sound check', () => {
+  // A check is 20 recordings, longer than one practice run.
+  jest.setTimeout(30000);
+
+  it('shows when the last check was', async () => {
+    jest.mocked(progressApi.getSoundChecks).mockResolvedValue([
+      { id: 'check-1', language: 'EN', results: [], createdAt: '2026-12-18T10:00:00.000Z' },
+    ]);
+    await renderWithQuery(<PronunciationTypesScreen />);
+
+    expect(await screen.findByText(/^Last check: .+\. Tap to check again\.$/)).toBeOnTheScreen();
+    expect(progressApi.getSoundChecks).toHaveBeenCalledWith('child-1', 'EN');
+  });
+
+  it('goes round the sounds, then shows the sound map with age notes and saves it', async () => {
+    signIn('RU');
+    jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'check' });
+    // р: all wrong, с: all right, ш: 2 of 4, л and ч: 3 of 4.
+    const rightPerSound: Record<string, number> = { р: 0, с: 4, ш: 2, л: 3, ч: 3 };
+    const said: Record<string, number> = {};
+    jest.mocked(pronunciationApi.analyzePronunciation).mockImplementation(async (payload) => {
+      const sound = payload.targetSound ?? '';
+      said[sound] = (said[sound] ?? 0) + 1;
+      const isCorrect = said[sound] <= rightPerSound[sound];
+      return sessionWith({ accuracy: isCorrect ? 95 : 30, isCorrect }, payload.targetWord);
+    });
+    const user = userEvent.setup();
+    await renderSession();
+
+    expect(screen.getByText('Sound check')).toBeOnTheScreen();
+    expect(screen.getByText('Say the word, and let the child say it after you.')).toBeOnTheScreen();
+    expect(screen.getByText('рыба')).toBeOnTheScreen();
+    for (let index = 0; index < 20; index += 1) {
+      expect(screen.getByRole('progressbar')).toHaveAccessibilityValue({ min: 0, max: 20, now: index });
+      await recordOnce(user);
+      await user.press(screen.getByRole('button', { name: index === 19 ? 'Finish' : 'Next' }));
+    }
+
+    const sent = jest.mocked(pronunciationApi.analyzePronunciation).mock.calls.map(([payload]) => [
+      payload.targetWord,
+      payload.targetSound,
+    ]);
+    expect(sent.slice(0, 5)).toEqual([
+      ['ры\u0301ба', 'р'],
+      ['ла\u0301мпа', 'л'],
+      ['сок', 'с'],
+      ['ша\u0301пка', 'ш'],
+      ['ча\u0301йник', 'ч'],
+    ]);
+
+    expect(screen.getByText('Sound map')).toBeOnTheScreen();
+    expect(screen.getByLabelText('р: Not yet, 0 of 4')).toBeOnTheScreen();
+    expect(screen.getByLabelText('с: Clear, 4 of 4')).toBeOnTheScreen();
+    expect(screen.getByLabelText('ш: Not steady yet, 2 of 4')).toBeOnTheScreen();
+    expect(screen.getByLabelText('л: Clear, 3 of 4')).toBeOnTheScreen();
+    // The child is 4: р (by 6) and ш (by 5) are still usual at this age.
+    expect(
+      await screen.findAllByText(/^Still usual at this age: most children say it clearly by [56]\.$/),
+    ).toHaveLength(2);
+    expect(screen.getByText('This is a hint for parents, not a diagnosis.')).toBeOnTheScreen();
+
+    await waitFor(() =>
+      expect(progressApi.recordSoundCheck).toHaveBeenCalledWith('child-1', 'RU', [
+        { sound: 'р', correct: 0, total: 4, level: 'notYet' },
+        { sound: 'л', correct: 3, total: 4, level: 'clear' },
+        { sound: 'с', correct: 4, total: 4, level: 'clear' },
+        { sound: 'ш', correct: 2, total: 4, level: 'unstable' },
+        { sound: 'ч', correct: 3, total: 4, level: 'clear' },
+      ]),
+    );
+
+    await user.press(screen.getByRole('button', { name: 'Practise р' }));
+    expect(router.push).toHaveBeenCalledWith(
+      `/pronunciation/session?type=sounds&sound=${encodeURIComponent('р')}`,
+    );
+  });
+
+  it('says when a sound is past the usual age, and has no age notes in Kazakh', async () => {
+    jest.mocked(childrenApi.getChildren).mockResolvedValue([makeChild({ age: 7 })]);
+    signIn('KZ');
+    jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'check' });
+    jest
+      .mocked(pronunciationApi.analyzePronunciation)
+      .mockResolvedValue(sessionWith({ accuracy: 20, isCorrect: false }));
+    const user = userEvent.setup();
+    await renderSession();
+    for (let index = 0; index < 20; index += 1) {
+      await recordOnce(user);
+      await user.press(screen.getByRole('button', { name: index === 19 ? 'Finish' : 'Next' }));
+    }
+
+    expect(screen.getByText('Sound map')).toBeOnTheScreen();
+    expect(
+      screen.getByText('There is no checked age table for this language yet, so the map has no age notes.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/most children say it clearly/)).not.toBeOnTheScreen();
+  });
+
+  it('notes a sound that is usually clear by this age', async () => {
+    jest.mocked(childrenApi.getChildren).mockResolvedValue([makeChild({ age: 6 })]);
+    jest.mocked(useLocalSearchParams).mockReturnValue({ type: 'check' });
+    jest.mocked(pronunciationApi.analyzePronunciation).mockImplementation(async (payload) => {
+      const isCorrect = payload.targetSound !== 's';
+      return sessionWith({ accuracy: isCorrect ? 95 : 20, isCorrect }, payload.targetWord);
+    });
+    const user = userEvent.setup();
+    await renderSession();
+    for (let index = 0; index < 20; index += 1) {
+      await recordOnce(user);
+      await user.press(screen.getByRole('button', { name: index === 19 ? 'Finish' : 'Next' }));
+    }
+
+    expect(
+      await screen.findByText('Most children say it clearly by 5. Worth practising.'),
+    ).toBeOnTheScreen();
+    expect(screen.getAllByRole('button', { name: /^Practise / })).toHaveLength(1);
   });
 });

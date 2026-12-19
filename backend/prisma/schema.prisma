@@ -37,6 +37,7 @@ model Child {
   exerciseSessions      ExerciseSession[]
   pronunciationSessions PronunciationSession[]
   soundLadders          SoundLadder[]
+  soundChecks           SoundCheck[]
 }
 
 enum Role {
@@ -173,6 +174,19 @@ model SoundLadder {
   updatedAt DateTime @updatedAt
 
   @@unique([childId, language, sound])
+}
+
+/// One "sound check": the child said a few words for each sound, and each sound got a
+/// level (clear, unstable, notYet). `results` is [{sound, correct, total, level}].
+model SoundCheck {
+  id        String   @id @default(uuid())
+  childId   String
+  child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  language  Lang
+  results   Json
+  createdAt DateTime @default(now())
+
+  @@index([childId, language, createdAt])
 }
 
 model ChatMessage {

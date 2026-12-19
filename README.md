@@ -271,6 +271,21 @@ optional `target` form field:
 curl -F "audio=@recording.m4a" -F "word=carrot" -F "target=r" -F "language=en" http://127.0.0.1:8001/analyze
 ```
 
+**Sound check.** The first tile on the Pronunciation screen is a short check: 4 words for each
+sound of the language (the sound at the start, in the middle, at the end, and at the start once
+more), taken in turn so one sound is not said many times in a row. At the end the app shows a sound
+map: "Clear" with at least 3 of 4 right, "Not steady yet" with some right, "Not yet" with none,
+and a "Practise" button for each sound that is not clear. For English and Russian the map also
+says, from the child's age, whether a sound is still usual at that age or is usually clear by then
+(English s 5, sh 5, l 5, r 6, th 7; Russian с 4, ш 5, ч 5, л 5, р 6). Kazakh and Japanese have no
+checked age table yet, so their map has no age notes. The map always says it is a hint for
+parents, not a diagnosis. The server keeps the checks (`SoundCheck` table,
+`GET /progress/:childId/sound-checks?language=RU` returns the last 10, newest first;
+`POST /progress/:childId/sound-checks` with `{language, results: [{sound, correct, total}]}`; the
+level rule is in `backend/src/progress/sound-check.ts`). The list and the age table are in
+`mobile/src/content/sound-check.ts`. After pulling this change, run `npx prisma migrate deploy` in
+`backend` once to add the table.
+
 #### Russian and Kazakh
 
 Every word the app uses (AAC cards, "Words" and "Picture" lists) is in a word list:
