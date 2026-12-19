@@ -300,6 +300,16 @@ with `{language, sound, correct, total}`). The rules are in `mobile/src/content/
 A listening game will join the lesson once recorded word pairs are in. After pulling this change,
 run `npx prisma migrate deploy` in `backend` once to add the table.
 
+**The usual mistake.** Under each sound in the profile's "Sounds this week" card, the app names
+the swap that keeps coming up, in plain words: "In 7 of 10 tries “s” sounded like “sh”", or that
+the sound was left out. It shows only with at least 3 tries over the last two weeks and the same
+swap in at least 2 of them and at least 30% of them. A tip that fits the swap goes with it (tongue
+and lips, no diagnosis; a throat r gently suggests seeing a speech therapist), and "Warm up for
+this sound" opens today's lesson on that sound (`/pronunciation/daily?sound=…`). The server adds
+`heardInstead` (the 3 most common sounds heard instead, IPA, with counts) and `dropped` to each
+entry of `soundProgress` in `GET /progress/:childId`, from the per-sound results of ZIPA (English,
+Russian, Kazakh). The rules and tips are in `mobile/src/utils/sound-mistake.ts`. No migration.
+
 #### Russian and Kazakh
 
 Every word the app uses (AAC cards, "Words" and "Picture" lists) is in a word list:

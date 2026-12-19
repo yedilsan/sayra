@@ -2,6 +2,7 @@ import { Lang } from '@prisma/client';
 
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
+const HEARD_INSTEAD_LIMIT = 3;
 
 /**
  * Sounds whose progress the profile shows, per language, with the phones that make
@@ -42,6 +43,14 @@ export interface SoundWeek {
   correct: number;
 }
 
+/** What came out in place of the sound, over both weeks. */
+export interface SoundSlip {
+  /** The sound heard instead, in IPA ("w", "ʂ"), as the engine wrote it. */
+  heard: string;
+  /** Attempts where it was heard instead (once per attempt). */
+  count: number;
+}
+
 export interface SoundProgress {
   sound: string;
   language: Lang;
@@ -49,6 +58,10 @@ export interface SoundProgress {
   thisWeek: SoundWeek;
   /** The 7 days before that. */
   lastWeek: SoundWeek;
+  /** The most common sounds heard instead, most frequent first (up to 3), both weeks. */
+  heardInstead: SoundSlip[];
+  /** Attempts, both weeks, where the sound was left out. */
+  dropped: number;
 }
 
 export interface SoundProgressSession {
@@ -60,6 +73,7 @@ export interface SoundProgressSession {
 interface StoredAlignment {
   status?: unknown;
   expected?: unknown;
+  heard?: unknown;
 }
 
 interface StoredTarget {
@@ -142,6 +156,72 @@ export function soundResults(
   return results;
 }
 
+/** How a tracked sound went wrong in one recording: what was heard instead, or left out. */
+export interface RecordingSlip {
+  heard: Set<string>;
+  dropped: boolean;
+}
+
+/**
+ * For each tracked sound in one recording that was not said right: what was heard in its
+ * place (IPA, once per recording) and whether it was left out. Recordings scored on one
+ * sound only report that sound.
+ */
+export function soundSlips(
+  aiFeedback: string | null,
+  language: Lang,
+): Map<string, RecordingSlip> {
+  const slips = new Map<string, RecordingSlip>();
+  const sounds = TRACKED_SOUNDS[language];
+  if (!aiFeedback || !sounds) {
+    return slips;
+  }
+  let parsed: StoredFeedback;
+  try {
+    parsed = JSON.parse(aiFeedback) as StoredFeedback;
+  } catch {
+    return slips;
+  }
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    !Array.isArray(parsed.alignment)
+  ) {
+    return slips;
+  }
+  const onlySound =
+    parsed.target && typeof parsed.target.sound === 'string'
+      ? parsed.target.sound
+      : null;
+  const soundOfPhone = new Map<string, string>();
+  for (const [sound, phones] of Object.entries(sounds)) {
+    phones.forEach((phone) => soundOfPhone.set(phone, sound));
+  }
+  for (const item of parsed.alignment as StoredAlignment[]) {
+    if (!item || typeof item.expected !== 'string') {
+      continue;
+    }
+    const sound = soundOfPhone.get(stripStress(item.expected, language));
+    if (!sound || (onlySound && sound !== onlySound)) {
+      continue;
+    }
+    if (item.status !== 'substituted' && item.status !== 'deleted') {
+      continue;
+    }
+    const slip = slips.get(sound) ?? {
+      heard: new Set<string>(),
+      dropped: false,
+    };
+    if (item.status === 'deleted') {
+      slip.dropped = true;
+    } else if (typeof item.heard === 'string' && item.heard) {
+      slip.heard.add(item.heard);
+    }
+    slips.set(sound, slip);
+  }
+  return slips;
+}
+
 /**
  * Share of right attempts per sound for the last 7 days and the 7 days before.
  * Only sounds tried in one of the two weeks are returned, in the practice order.
@@ -152,6 +232,7 @@ export function computeSoundProgress(
 ): SoundProgress[] {
   const nowMs = now.getTime();
   const progress = new Map<string, SoundProgress>();
+  const heardCounts = new Map<SoundProgress, Map<string, number>>();
 
   for (const session of sessions) {
     const age = nowMs - session.createdAt.getTime();
@@ -169,6 +250,8 @@ export function computeSoundProgress(
             language: session.targetLang,
             thisWeek: { attempts: 0, correct: 0 },
             lastWeek: { attempts: 0, correct: 0 },
+            heardInstead: [],
+            dropped: 0,
           };
           progress.set(key, entry);
         }
@@ -178,7 +261,30 @@ export function computeSoundProgress(
         }
       },
     );
+    soundSlips(session.aiFeedback, session.targetLang).forEach(
+      (slip, sound) => {
+        const entry = progress.get(`${session.targetLang}:${sound}`);
+        if (!entry) {
+          return;
+        }
+        if (slip.dropped) {
+          entry.dropped += 1;
+        }
+        const counts = heardCounts.get(entry) ?? new Map<string, number>();
+        slip.heard.forEach((heard) =>
+          counts.set(heard, (counts.get(heard) ?? 0) + 1),
+        );
+        heardCounts.set(entry, counts);
+      },
+    );
   }
+
+  heardCounts.forEach((counts, entry) => {
+    entry.heardInstead = [...counts.entries()]
+      .map(([heard, count]) => ({ heard, count }))
+      .sort((a, b) => b.count - a.count || a.heard.localeCompare(b.heard))
+      .slice(0, HEARD_INSTEAD_LIMIT);
+  });
 
   const order = (entry: SoundProgress): number => {
     const languages = Object.keys(TRACKED_SOUNDS);

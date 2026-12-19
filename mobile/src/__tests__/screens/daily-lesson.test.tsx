@@ -185,6 +185,18 @@ describe("today's lesson plan and warm-up", () => {
     await user.press(screen.getByRole('button', { name: 'Start' }));
     expect(router.replace).toHaveBeenCalledWith('/pronunciation/session?type=sounds&sound=r&daily=1');
   });
+
+  it('starts on the sound in the link (warm-up for a usual mistake)', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ sound: 'sh' });
+    const user = userEvent.setup();
+    await renderWithQuery(<DailyLessonScreen />);
+
+    expect(await screen.findByText("Today's sound: sh")).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Start' }));
+    // sh warms up with "Tube" first.
+    expect(screen.getByText('Tube')).toBeOnTheScreen();
+    jest.mocked(useLocalSearchParams).mockReturnValue({});
+  });
 });
 
 describe("today's lesson practice", () => {
