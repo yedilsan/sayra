@@ -5,14 +5,21 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 import { CategoryTile } from '@/components/CategoryTile';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { displayWord, getSoundPractices } from '@/content/sound-practice';
+import { useSoundLadders } from '@/hooks/useProgress';
 import { useAuthStore } from '@/store/auth-store';
+import { useChildStore } from '@/store/child-store';
 import { KID_COLOR_NAMES, colors, spacing, type } from '@/theme';
 
-/** "Sounds" practice, step 0: pick the sound to work on (r, sh, l… in each language). */
+/**
+ * "Sounds" practice, step 0: pick the sound to work on (r, sh, l… in each language). Each
+ * tile shows where the child is on that sound's ladder.
+ */
 export default function PronunciationSoundsScreen() {
   const { t } = useTranslation();
   const lang = useAuthStore((state) => state.user?.language ?? 'EN');
   const sounds = getSoundPractices(lang);
+  const activeChildId = useChildStore((state) => state.activeChildId);
+  const ladders = useSoundLadders(activeChildId, lang);
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -28,11 +35,17 @@ export default function PronunciationSoundsScreen() {
         ]
           .filter((word): word is string => Boolean(word))
           .map(displayWord);
+        const ladder = ladders.data?.find((entry) => entry.sound === sound.id);
+        const stepText = !ladders.isSuccess
+          ? null
+          : (ladder?.step ?? 0) >= sound.steps.length
+            ? t('pronunciation.ladderMastered')
+            : t('pronunciation.ladderStep', { step: (ladder?.step ?? 0) + 1, steps: sound.steps.length });
         return (
           <CategoryTile
             key={sound.id}
             title={sound.label}
-            caption={examples.join(' · ')}
+            caption={stepText ? `${examples.join(' · ')}\n${stepText}` : examples.join(' · ')}
             icon="volume"
             color={KID_COLOR_NAMES[index % KID_COLOR_NAMES.length]}
             style={styles.tile}

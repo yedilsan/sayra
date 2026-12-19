@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 
 import * as progressApi from '@/api/progress';
+import type { Lang } from '@/types';
 
 export function useProgressSummary(childId: string | null) {
   return useQuery({
@@ -15,5 +17,16 @@ export function useProgressSessions(childId: string | null) {
     queryKey: ['progress', childId, 'sessions'],
     queryFn: () => progressApi.getSessions(childId as string),
     enabled: !!childId,
+  });
+}
+
+/** Each practised sound's place on its ladder (step and streak) in one language. */
+export function useSoundLadders(childId: string | null, language: Lang) {
+  return useQuery({
+    queryKey: ['progress', childId, 'sound-ladder', language],
+    queryFn: () => progressApi.getSoundLadders(childId as string, language),
+    enabled: !!childId,
+    // A server without the ladder yet answers 404: start at the first step at once.
+    retry: (failures, error) => failures < 1 && !(isAxiosError(error) && error.response),
   });
 }

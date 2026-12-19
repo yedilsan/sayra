@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { Lang } from '@prisma/client';
 import { ChildrenService } from '../children/children.service';
 import { PrismaService } from '../prisma/prisma.service';
+import type { SoundLadderRunDto } from './dto/sound-ladder-run.dto';
+import { applyLadderRun } from './sound-ladder';
 import { computeSoundProgress, soundProgressSince } from './sound-progress';
 
 const SESSIONS_LIMIT = 50;
@@ -96,5 +99,35 @@ export class ProgressService {
     } catch {
       return null;
     }
+  }
+
+  /** Where the child is on each sound's ladder in one language. */
+  async getSoundLadders(userId: string, childId: string, language: Lang) {
+    await this.childrenService.findOwned(childId, userId);
+    return this.prisma.soundLadder.findMany({
+      where: { childId, language },
+      select: { sound: true, step: true, streak: true },
+      orderBy: { sound: 'asc' },
+    });
+  }
+
+  /** Records one finished practice run and moves the child up or down the ladder. */
+  async recordSoundLadderRun(
+    userId: string,
+    childId: string,
+    run: SoundLadderRunDto,
+  ) {
+    await this.childrenService.findOwned(childId, userId);
+    const key = { childId, language: run.language, sound: run.sound };
+    const stored = await this.prisma.soundLadder.findUnique({
+      where: { childId_language_sound: key },
+    });
+    const next = applyLadderRun(stored ?? { step: 0, streak: 0 }, run);
+    await this.prisma.soundLadder.upsert({
+      where: { childId_language_sound: key },
+      create: { ...key, step: next.step, streak: next.streak },
+      update: { step: next.step, streak: next.streak },
+    });
+    return { sound: run.sound, ...next };
   }
 }

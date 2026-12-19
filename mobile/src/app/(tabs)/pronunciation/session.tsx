@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -11,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { recordSoundLadderRun, type SoundLadderResult } from '@/api/progress';
 import { analyzePronunciation } from '@/api/pronunciation';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -21,7 +23,8 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { ParentDetails, WordSounds } from '@/components/SoundResult';
 import { Stars } from '@/components/Stars';
 import { type PronunciationTypeId } from '@/content/pronunciation-word-bank';
-import { type SoundStep } from '@/content/sound-practice';
+import { getSoundPractice, type SoundStep } from '@/content/sound-practice';
+import { useSoundLadders } from '@/hooks/useProgress';
 import { usePronunciationItems } from '@/hooks/usePronunciationItems';
 import { useAuthStore } from '@/store/auth-store';
 import { useChildStore } from '@/store/child-store';
@@ -53,6 +56,11 @@ export default function PronunciationSessionScreen() {
   // The last checked try of each word, by its place in the session; summed up at the end.
   const [results, setResults] = useState<Record<number, ItemResult>>({});
   const [finished, setFinished] = useState(false);
+  // "Sounds": the ladder step this run is held on once it starts (until then it follows the
+  // child's stored step), and where the ladder went after the run.
+  const [heldStep, setHeldStep] = useState<number | null>(null);
+  const [ladderResult, setLadderResult] = useState<SoundLadderResult | null>(null);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     return () => {
@@ -61,8 +69,26 @@ export default function PronunciationSessionScreen() {
   }, []);
 
   const typeId: PronunciationTypeId = type ?? 'sounds';
-  const { items, isLoading: itemsLoading } = usePronunciationItems(typeId, lang, sound);
+  const soundPractice = typeId === 'sounds' ? getSoundPractice(lang, sound) : undefined;
+  const ladders = useSoundLadders(soundPractice ? activeChildId : null, lang);
+  // Without a child or a working server the run starts at the first step.
+  const ladderKnown = !soundPractice || !activeChildId || ladders.isSuccess || ladders.isError;
+  const storedStep = ladders.data?.find((entry) => entry.sound === soundPractice?.id)?.step ?? 0;
+  const runStep = !soundPractice
+    ? null
+    : (heldStep ??
+      (ladderKnown ? Math.min(Math.max(0, storedStep), soundPractice.steps.length) : null));
+
+  const waitingForLadder = !!soundPractice && runStep === null;
+  const { items: runItems, isLoading: itemsLoading } = usePronunciationItems(
+    typeId,
+    lang,
+    sound,
+    runStep ?? 0,
+  );
+  const items = waitingForLadder ? [] : runItems;
   const item = items.length > 0 ? items[index % items.length] : undefined;
+  const isReviewRun = !!soundPractice && runStep !== null && runStep >= soundPractice.steps.length;
   const isPictureType = typeId === 'picture';
   // Every session goes once through its words, then shows a summary.
   // A chosen sound ("Sounds") goes through its syllables and words in steps.
@@ -71,6 +97,7 @@ export default function PronunciationSessionScreen() {
 
   const stepLabels: Record<SoundStep, string> = {
     syllables: t('pronunciation.stepSyllables'),
+    reverse: t('pronunciation.stepReverse'),
     start: t('pronunciation.stepStart'),
     middle: t('pronunciation.stepMiddle'),
     end: t('pronunciation.stepEnd'),
@@ -90,6 +117,8 @@ export default function PronunciationSessionScreen() {
       return;
     }
 
+    // From the first try on, the run stays on its step even if the ladder is read again.
+    setHeldStep(runStep);
     await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
     await recorder.prepareToRecordAsync();
     recorder.record();
@@ -175,12 +204,45 @@ export default function PronunciationSessionScreen() {
     setPhase('idle');
     if (isLastItem) {
       setFinished(true);
+      void saveLadderRun();
       return;
     }
     setIndex((prev) => prev + 1);
   }
 
+  /** Tells the server how the run went; it moves the child up or down the sound's ladder. */
+  async function saveLadderRun() {
+    if (!soundPractice || runStep === null || !activeChildId) {
+      return;
+    }
+    const { correct } = summarizeSession(results, items.length);
+    try {
+      const result = await recordSoundLadderRun(activeChildId, {
+        language: lang,
+        sound: soundPractice.id,
+        step: runStep,
+        correct,
+        total: items.length,
+        steps: soundPractice.steps.length,
+      });
+      if (!isMounted.current) {
+        return;
+      }
+      setLadderResult(result);
+      void queryClient.invalidateQueries({
+        queryKey: ['progress', activeChildId, 'sound-ladder', lang],
+      });
+    } catch {
+      // The run still counts for the parent's progress; the ladder just stays where it was.
+    }
+  }
+
   function handleRestart() {
+    if (ladderResult) {
+      // "Again" after a run goes on from wherever the ladder moved.
+      setHeldStep(ladderResult.step);
+      setLadderResult(null);
+    }
     setIndex(0);
     setResults({});
     setFinished(false);
@@ -212,8 +274,38 @@ export default function PronunciationSessionScreen() {
       ? `${typeLabels[typeId]} · ${item.targetSound}`
       : typeLabels[typeId];
 
+  function ladderMessage(): string | null {
+    if (!soundPractice || !ladderResult) {
+      return null;
+    }
+    const stepName = (at: number) => {
+      const step = soundPractice.steps[at];
+      return step ? stepLabels[step] : '';
+    };
+    if (ladderResult.move === 'up') {
+      return ladderResult.step >= soundPractice.steps.length
+        ? t('pronunciation.ladderNowMastered', { sound: soundPractice.label })
+        : t('pronunciation.ladderUp', { step: stepName(ladderResult.step) });
+    }
+    if (ladderResult.move === 'down') {
+      return t('pronunciation.ladderDown', { step: stepName(ladderResult.step) });
+    }
+    if (ladderResult.passed) {
+      return isReviewRun ? t('pronunciation.ladderKeep') : t('pronunciation.ladderHalfway');
+    }
+    return t('pronunciation.ladderStay');
+  }
+
+  const ladderLabel =
+    soundPractice && runStep !== null
+      ? isReviewRun
+        ? t('pronunciation.ladderReview')
+        : t('pronunciation.ladderStep', { step: runStep + 1, steps: soundPractice.steps.length })
+      : null;
+
   if (finished) {
     const summary = summarizeSession(results, items.length);
+    const ladderText = ladderMessage();
     return (
       <ScrollView contentContainerStyle={styles.content}>
         <ScreenHeader backLabel={headerLabel} />
@@ -236,6 +328,11 @@ export default function PronunciationSessionScreen() {
                   total: summary.total,
                 })}
           </Text>
+          {ladderText ? (
+            <Text style={styles.ladderText} accessibilityLiveRegion="polite">
+              {ladderText}
+            </Text>
+          ) : null}
         </Card>
         <Card style={styles.summaryList}>
           {items.map((entry, entryIndex) => {
@@ -290,6 +387,7 @@ export default function PronunciationSessionScreen() {
       />
 
       <Card style={styles.promptCard}>
+        {ladderLabel ? <Text style={styles.ladderLabel}>{ladderLabel}</Text> : null}
         {isSoundSteps && item?.step ? (
           <Text style={styles.stepLabel}>{stepLabels[item.step]}</Text>
         ) : null}
@@ -309,7 +407,7 @@ export default function PronunciationSessionScreen() {
         ) : isPictureType ? null : (
           <View style={styles.wordBox}>
             <Text style={styles.promptWord} adjustsFontSizeToFit numberOfLines={1}>
-              {item?.word ?? (itemsLoading ? t('common.loading') : '')}
+              {item?.word ?? (itemsLoading || waitingForLadder ? t('common.loading') : '')}
             </Text>
           </View>
         )}
@@ -383,6 +481,15 @@ const styles = StyleSheet.create({
     ...type.caption,
     color: colors.primary,
     textTransform: 'uppercase',
+  },
+  ladderLabel: {
+    ...type.caption,
+    color: colors.inkMuted,
+  },
+  ladderText: {
+    ...type.bodyStrong,
+    color: colors.primary,
+    textAlign: 'center',
   },
   summaryText: {
     ...type.body,

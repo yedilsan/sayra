@@ -1,5 +1,5 @@
 import { api } from './client';
-import type { ProgressSession, ProgressSummary } from '@/types';
+import type { Lang, ProgressSession, ProgressSummary } from '@/types';
 
 export async function getSummary(childId: string): Promise<ProgressSummary> {
   const { data } = await api.get<ProgressSummary>(`/progress/${childId}`);
@@ -8,5 +8,43 @@ export async function getSummary(childId: string): Promise<ProgressSummary> {
 
 export async function getSessions(childId: string): Promise<ProgressSession[]> {
   const { data } = await api.get<ProgressSession[]>(`/progress/${childId}/sessions`);
+  return data;
+}
+
+/** Where the child is on one sound's ladder: `step` past the last step means mastered. */
+export interface SoundLadder {
+  sound: string;
+  step: number;
+  streak: number;
+}
+
+export interface SoundLadderRun {
+  language: Lang;
+  sound: string;
+  /** The step the run was on (its place in the sound's steps). */
+  step: number;
+  correct: number;
+  total: number;
+  /** How many steps the sound has in this language. */
+  steps: number;
+}
+
+export interface SoundLadderResult extends SoundLadder {
+  move: 'up' | 'down' | 'stay';
+  passed: boolean;
+}
+
+export async function getSoundLadders(childId: string, language: Lang): Promise<SoundLadder[]> {
+  const { data } = await api.get<SoundLadder[]>(`/progress/${childId}/sound-ladder`, {
+    params: { language },
+  });
+  return data;
+}
+
+export async function recordSoundLadderRun(
+  childId: string,
+  run: SoundLadderRun,
+): Promise<SoundLadderResult> {
+  const { data } = await api.post<SoundLadderResult>(`/progress/${childId}/sound-ladder`, run);
   return data;
 }

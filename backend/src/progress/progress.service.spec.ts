@@ -72,3 +72,74 @@ describe('ProgressService.getSummary', () => {
     });
   });
 });
+
+describe('ProgressService sound ladder', () => {
+  function build(stored: { step: number; streak: number } | null) {
+    const upsert = jest.fn().mockResolvedValue({});
+    const prisma = {
+      soundLadder: {
+        findUnique: jest.fn().mockResolvedValue(stored),
+        findMany: jest.fn().mockResolvedValue([]),
+        upsert,
+      },
+    } as unknown as PrismaService;
+    const findOwned = jest.fn().mockResolvedValue({ id: 'c1' });
+    const children = { findOwned } as unknown as ChildrenService;
+    return {
+      service: new ProgressService(prisma, children),
+      upsert,
+      findOwned,
+    };
+  }
+
+  it('saves the new step after a run', async () => {
+    const { service, upsert, findOwned } = build({ step: 1, streak: 1 });
+    const result = await service.recordSoundLadderRun('u1', 'c1', {
+      language: Lang.RU,
+      sound: 'р',
+      step: 1,
+      correct: 5,
+      total: 6,
+      steps: 5,
+    });
+
+    expect(findOwned).toHaveBeenCalledWith('c1', 'u1');
+    expect(result).toEqual({
+      sound: 'р',
+      step: 2,
+      streak: 0,
+      move: 'up',
+      passed: true,
+    });
+    expect(upsert).toHaveBeenCalledWith({
+      where: {
+        childId_language_sound: {
+          childId: 'c1',
+          language: Lang.RU,
+          sound: 'р',
+        },
+      },
+      create: {
+        childId: 'c1',
+        language: Lang.RU,
+        sound: 'р',
+        step: 2,
+        streak: 0,
+      },
+      update: { step: 2, streak: 0 },
+    });
+  });
+
+  it('starts a new sound at the first step', async () => {
+    const { service } = build(null);
+    const result = await service.recordSoundLadderRun('u1', 'c1', {
+      language: Lang.KZ,
+      sound: 'қ',
+      step: 0,
+      correct: 6,
+      total: 6,
+      steps: 5,
+    });
+    expect(result).toMatchObject({ step: 0, streak: 1, passed: true });
+  });
+});

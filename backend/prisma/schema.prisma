@@ -36,6 +36,7 @@ model Child {
 
   exerciseSessions      ExerciseSession[]
   pronunciationSessions PronunciationSession[]
+  soundLadders          SoundLadder[]
 }
 
 enum Role {
@@ -156,6 +157,22 @@ model PronunciationSession {
   transcript String?
   aiFeedback String?
   createdAt  DateTime @default(now())
+}
+
+/// Where a child is on one sound's ladder in "Sounds" practice (syllables -> words...).
+/// step counts from 0; step equal to the number of steps means the sound is mastered.
+/// streak = practice runs in a row that passed (5 of 6) on the current step.
+model SoundLadder {
+  id        String   @id @default(uuid())
+  childId   String
+  child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  language  Lang
+  sound     String
+  step      Int      @default(0)
+  streak    Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([childId, language, sound])
 }
 
 model ChatMessage {
