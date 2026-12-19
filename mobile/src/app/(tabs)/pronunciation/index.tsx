@@ -6,9 +6,11 @@ import { CategoryTile } from '@/components/CategoryTile';
 import type { IconName } from '@/components/Icon';
 import { Mascot } from '@/components/Mascot';
 import { SpeechBubble } from '@/components/SpeechBubble';
+import { DAILY_ROUNDS } from '@/content/daily-lesson';
 import { PRONUNCIATION_TYPE_IDS, type PronunciationTypeId } from '@/content/pronunciation-word-bank';
 import { buildSoundCheckItems } from '@/content/sound-check';
-import { getSoundPractices, usesSoundSteps } from '@/content/sound-practice';
+import { getSoundPractices, TRIES_PER_RUN, usesSoundSteps } from '@/content/sound-practice';
+import { useDailyLesson } from '@/hooks/useDailyLesson';
 import { useSoundChecks } from '@/hooks/useProgress';
 import { useAuthStore } from '@/store/auth-store';
 import { useChildStore } from '@/store/child-store';
@@ -28,6 +30,7 @@ export default function PronunciationTypesScreen() {
   const checks = useSoundChecks(activeChildId, lang);
   const lastCheck = checks.data?.[0];
   const checkWords = buildSoundCheckItems(getSoundPractices(lang)).length;
+  const daily = useDailyLesson(lang);
 
   function open(typeId: PronunciationTypeId) {
     // "Sounds" first asks which sound, then goes through syllables and words.
@@ -60,6 +63,29 @@ export default function PronunciationTypesScreen() {
       </View>
 
       <View style={styles.list}>
+        {soundSteps && daily.sound ? (
+          // Today's lesson: one sound a day, with a warm-up, on the child's own step.
+          <CategoryTile
+            title={t('pronunciation.dailyTitle')}
+            caption={
+              daily.doneToday
+                ? t('pronunciation.dailyDoneToday', { count: daily.streak })
+                : [
+                    t('pronunciation.dailyCaption', {
+                      sound: daily.sound.label,
+                      tries: DAILY_ROUNDS * TRIES_PER_RUN,
+                    }),
+                    daily.streak > 0 ? t('pronunciation.dailyStreak', { count: daily.streak }) : null,
+                  ]
+                    .filter(Boolean)
+                    .join('\n')
+            }
+            icon={daily.doneToday ? 'check' : 'star'}
+            color="lavender"
+            style={styles.tile}
+            onPress={() => router.push('/pronunciation/daily')}
+          />
+        ) : null}
         {checkWords > 0 ? (
           // The sound check comes first: it shows which sounds to practise.
           <CategoryTile

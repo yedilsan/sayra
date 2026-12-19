@@ -286,6 +286,20 @@ level rule is in `backend/src/progress/sound-check.ts`). The list and the age ta
 `mobile/src/content/sound-check.ts`. After pulling this change, run `npx prisma migrate deploy` in
 `backend` once to add the table.
 
+**Today's lesson.** The first tile on the Pronunciation screen is a short daily lesson for one
+sound. The app picks the sound: one the child has started on the ladder and not mastered (the
+furthest along first), otherwise one the last sound check found "not steady yet", then "not yet",
+otherwise the first sound not mastered; the parent can pick another. The lesson is a warm-up of 2
+articulation exercises chosen for the sound (for r "Horse" and "Mushroom", for s "Fence" and
+"Clock", for sh "Tube" and "Swing"; they also count toward the day's exercise goal), then 2 rounds
+of 6 tries on the child's ladder step. Each round moves the ladder as in "Sounds", so round 2 can
+be on the next step. At the end the app shows stars for the lesson and the days in a row, counted
+in the phone's time zone. The server keeps each lesson (`DailyLesson` table,
+`GET /progress/:childId/daily-lessons?language=RU` and `POST /progress/:childId/daily-lessons`
+with `{language, sound, correct, total}`). The rules are in `mobile/src/content/daily-lesson.ts`.
+A listening game will join the lesson once recorded word pairs are in. After pulling this change,
+run `npx prisma migrate deploy` in `backend` once to add the table.
+
 #### Russian and Kazakh
 
 Every word the app uses (AAC cards, "Words" and "Picture" lists) is in a word list:

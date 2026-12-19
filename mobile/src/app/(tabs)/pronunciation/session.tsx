@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
+  recordDailyLesson,
   recordSoundCheck,
   recordSoundLadderRun,
   type SoundLadderResult,
@@ -27,6 +28,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { SoundCheckSummary } from '@/components/SoundCheckSummary';
 import { ParentDetails, WordSounds } from '@/components/SoundResult';
 import { Stars } from '@/components/Stars';
+import { DAILY_ROUNDS, dayStreak, lessonStars } from '@/content/daily-lesson';
 import { type PronunciationItem, type PronunciationTypeId } from '@/content/pronunciation-word-bank';
 import { buildSoundCheckItems, summarizeSoundCheck } from '@/content/sound-check';
 import {
@@ -36,7 +38,7 @@ import {
   type SoundStep,
 } from '@/content/sound-practice';
 import { useActiveChild } from '@/hooks/useActiveChild';
-import { useSoundLadders } from '@/hooks/useProgress';
+import { useDailyLessons, useSoundLadders } from '@/hooks/useProgress';
 import { usePronunciationItems } from '@/hooks/usePronunciationItems';
 import { useAuthStore } from '@/store/auth-store';
 import { useChildStore } from '@/store/child-store';
@@ -53,9 +55,11 @@ import { buildSoundBreakdown } from '@/utils/sound-breakdown';
 export default function PronunciationSessionScreen() {
   const { t } = useTranslation();
   // `type=check` is the sound check: a few words for every sound, then a map of the sounds.
-  const { type, sound } = useLocalSearchParams<{
+  // `daily=1` is the practice part of "Today's lesson": a few runs in a row, then the streak.
+  const { type, sound, daily } = useLocalSearchParams<{
     type: PronunciationTypeId | 'check';
     sound?: string;
+    daily?: string;
   }>();
   const lang = useAuthStore((state) => state.user?.language ?? 'EN');
   const activeChildId = useChildStore((state) => state.activeChildId);
@@ -76,6 +80,9 @@ export default function PronunciationSessionScreen() {
   // child's stored step), and where the ladder went after the run.
   const [heldStep, setHeldStep] = useState<number | null>(null);
   const [ladderResult, setLadderResult] = useState<SoundLadderResult | null>(null);
+  // "Today's lesson": which run this is, and the right and all tries of the finished runs.
+  const [round, setRound] = useState(1);
+  const [tally, setTally] = useState({ correct: 0, total: 0 });
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -100,7 +107,10 @@ export default function PronunciationSessionScreen() {
     [isCheck, lang],
   );
   const soundPractice = typeId === 'sounds' ? getSoundPractice(lang, sound) : undefined;
+  const isDaily = daily === '1' && !!soundPractice;
+  const isLastRound = round >= DAILY_ROUNDS;
   const ladders = useSoundLadders(soundPractice ? activeChildId : null, lang);
+  const dailyLessons = useDailyLessons(isDaily ? activeChildId : null, lang);
   // Without a child or a working server the run starts at the first step.
   const ladderKnown = !soundPractice || !activeChildId || ladders.isSuccess || ladders.isError;
   const storedStep = ladders.data?.find((entry) => entry.sound === soundPractice?.id)?.step ?? 0;
@@ -236,6 +246,14 @@ export default function PronunciationSessionScreen() {
       setFinished(true);
       void saveLadderRun();
       void saveSoundCheck();
+      if (isDaily) {
+        const { correct } = summarizeSession(results, items.length);
+        const lessonTally = { correct: tally.correct + correct, total: tally.total + items.length };
+        setTally(lessonTally);
+        if (isLastRound) {
+          void saveDailyLesson(lessonTally);
+        }
+      }
       return;
     }
     setIndex((prev) => prev + 1);
@@ -283,6 +301,31 @@ export default function PronunciationSessionScreen() {
     }
   }
 
+  /** Keeps the finished lesson, which counts toward the streak of days. */
+  async function saveDailyLesson(lessonTally: { correct: number; total: number }) {
+    if (!soundPractice || !activeChildId) {
+      return;
+    }
+    try {
+      await recordDailyLesson(activeChildId, {
+        language: lang,
+        sound: soundPractice.id,
+        correct: lessonTally.correct,
+        total: lessonTally.total,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['progress', activeChildId, 'daily-lessons', lang],
+      });
+    } catch {
+      // The lesson still happened; only the streak misses it.
+    }
+  }
+
+  function handleNextRound() {
+    setRound((prev) => prev + 1);
+    handleRestart();
+  }
+
   function handleRestart() {
     if (ladderResult) {
       // "Again" after a run goes on from wherever the ladder moved.
@@ -317,7 +360,9 @@ export default function PronunciationSessionScreen() {
 
   const headerLabel = isCheck
     ? t('pronunciation.typeCheck')
-    : isSoundSteps && item?.targetSound
+    : isDaily && soundPractice
+      ? `${t('pronunciation.dailyTitle')} · ${soundPractice.label}`
+      : isSoundSteps && item?.targetSound
       ? `${typeLabels[typeId]} · ${item.targetSound}`
       : typeLabels[typeId];
 
@@ -343,12 +388,16 @@ export default function PronunciationSessionScreen() {
     return t('pronunciation.ladderStay');
   }
 
-  const ladderLabel =
+  const stepLabel =
     soundPractice && runStep !== null
       ? isReviewRun
         ? t('pronunciation.ladderReview')
         : t('pronunciation.ladderStep', { step: runStep + 1, steps: soundPractice.steps.length })
       : null;
+  const ladderLabel =
+    stepLabel && isDaily
+      ? `${t('pronunciation.dailyRound', { round, rounds: DAILY_ROUNDS })} · ${stepLabel}`
+      : stepLabel;
 
   if (finished && checkItems) {
     return (
@@ -382,6 +431,40 @@ export default function PronunciationSessionScreen() {
     );
   }
 
+  if (finished && isDaily && isLastRound && soundPractice) {
+    const ladderText = ladderMessage();
+    const now = new Date();
+    // Today counts at once, before the server's list comes back with the new lesson.
+    const streak = dayStreak(
+      [...(dailyLessons.data ?? []).map((lesson) => lesson.createdAt), now.toISOString()],
+      now,
+    );
+    return (
+      <ScrollView contentContainerStyle={styles.content}>
+        <ScreenHeader backLabel={headerLabel} />
+        <Card style={styles.promptCard}>
+          <Mascot mood="cheer" size={96} />
+          <Text style={styles.resultHeadline}>{t('pronunciation.dailyDone')}</Text>
+          <Stars earned={lessonStars(tally.correct, tally.total)} total={3} />
+          <Text style={styles.summaryText}>
+            {t('pronunciation.dailySummary', {
+              sound: soundPractice.label,
+              correct: tally.correct,
+              total: tally.total,
+            })}
+          </Text>
+          {ladderText ? (
+            <Text style={styles.ladderText} accessibilityLiveRegion="polite">
+              {ladderText}
+            </Text>
+          ) : null}
+          <Text style={styles.ladderText}>{t('pronunciation.dailyStreak', { count: streak })}</Text>
+        </Card>
+        <Button variant="kid" label={t('pronunciation.finish')} onPress={() => router.back()} />
+      </ScrollView>
+    );
+  }
+
   if (finished) {
     const summary = summarizeSession(results, items.length);
     const ladderText = ladderMessage();
@@ -390,7 +473,11 @@ export default function PronunciationSessionScreen() {
         <ScreenHeader backLabel={headerLabel} />
         <Card style={styles.promptCard}>
           <Mascot mood="cheer" size={96} />
-          <Text style={styles.resultHeadline}>{t('pronunciation.soundDone')}</Text>
+          <Text style={styles.resultHeadline}>
+            {isDaily
+              ? t('pronunciation.dailyRoundDone', { round, rounds: DAILY_ROUNDS })
+              : t('pronunciation.soundDone')}
+          </Text>
           <Stars earned={summary.stars} total={3} />
           <Text style={styles.summaryScore}>
             {t('pronunciation.summaryScore', { score: summary.score })}
@@ -438,20 +525,24 @@ export default function PronunciationSessionScreen() {
             );
           })}
         </Card>
-        <View style={styles.resultButtons}>
-          <Button
-            variant="secondary"
-            label={t('pronunciation.again')}
-            onPress={handleRestart}
-            style={styles.flexButton}
-          />
-          <Button
-            variant="kid"
-            label={isSoundSteps ? t('pronunciation.otherSound') : t('pronunciation.finish')}
-            onPress={() => router.back()}
-            style={styles.flexButton}
-          />
-        </View>
+        {isDaily ? (
+          <Button variant="kid" label={t('pronunciation.dailyNextRound')} onPress={handleNextRound} />
+        ) : (
+          <View style={styles.resultButtons}>
+            <Button
+              variant="secondary"
+              label={t('pronunciation.again')}
+              onPress={handleRestart}
+              style={styles.flexButton}
+            />
+            <Button
+              variant="kid"
+              label={isSoundSteps ? t('pronunciation.otherSound') : t('pronunciation.finish')}
+              onPress={() => router.back()}
+              style={styles.flexButton}
+            />
+          </View>
+        )}
       </ScrollView>
     );
   }

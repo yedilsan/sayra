@@ -13,6 +13,7 @@ import { ApiBearerAuth } from '@nestjs/swagger';
 import type { JwtPayload } from '../auth/types/jwt-payload.type';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { DailyLessonDto } from './dto/daily-lesson.dto';
 import { SoundCheckDto } from './dto/sound-check.dto';
 import { SoundLadderRunDto } from './dto/sound-ladder-run.dto';
 import { ProgressService } from './progress.service';
@@ -73,5 +74,23 @@ export class ProgressController {
     @CurrentUser() user: JwtPayload,
   ) {
     return this.progressService.recordSoundCheck(user.userId, childId, check);
+  }
+
+  @Get(':childId/daily-lessons')
+  getDailyLessons(
+    @Param('childId') childId: string,
+    @Query('language', new ParseEnumPipe(Lang)) language: Lang,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.progressService.getDailyLessons(user.userId, childId, language);
+  }
+
+  @Post(':childId/daily-lessons')
+  recordDailyLesson(
+    @Param('childId') childId: string,
+    @Body() lesson: DailyLessonDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.progressService.recordDailyLesson(user.userId, childId, lesson);
   }
 }
