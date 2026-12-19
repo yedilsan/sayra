@@ -56,6 +56,13 @@ beforeEach(() => {
 });
 
 describe('profile screen', () => {
+  it('opens the weekly report for a speech therapist', async () => {
+    const user = userEvent.setup();
+    await renderWithQuery(<ProfileScreen />);
+    await user.press(await screen.findByRole('button', { name: 'Report for a speech therapist' }));
+    expect(router.push).toHaveBeenLastCalledWith('/report');
+  });
+
   it('names the usual swap with a sound, with a tip and a warm-up', async () => {
     jest.mocked(progressApi.getSummary).mockResolvedValue(
       summary({

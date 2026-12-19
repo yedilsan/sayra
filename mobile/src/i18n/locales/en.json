@@ -250,5 +250,30 @@
       "dropped": "The sound goes missing in the word. Say the word slowly and stretch this sound a little longer.",
       "general": "This is the swap that comes up most. Practise the sound on its own first, then in syllables, then in words."
     }
+  },
+  "report": {
+    "open": "Report for a speech therapist",
+    "openHint": "This week per sound, to read or send.",
+    "title": "Weekly report",
+    "subtitle": "For you and a speech therapist: what is going well and what to work on.",
+    "share": "Send the report",
+    "close": "Close",
+    "textTitle": "Say Ra speech report: {{name}}",
+    "textTitleAge": "Say Ra speech report: {{name}}, age {{age}}",
+    "period": "{{from}} – {{to}}",
+    "lessons": "Today's lessons this week: {{count}}, {{correct}} of {{total}} right.",
+    "lessonsNone": "No Today's lessons this week.",
+    "lastCheck": "Last sound check: {{date}}.",
+    "soundTitle": "Sound “{{sound}}”",
+    "step": "Step {{step}} of {{steps}}: {{name}}",
+    "stepMastered": "Sound mastered",
+    "week": "This week {{correct}} of {{total}} right ({{percent}}%)",
+    "weekWithBefore": "This week {{correct}} of {{total}} right ({{percent}}%), last week {{before}}%",
+    "weekNone": "Not practised this week, last week {{before}}%",
+    "mistakeHeard": "Usual swap: in {{count}} of {{total}} tries “{{sound}}” sounded like “{{heard}}”",
+    "mistakeDropped": "Usual mistake: in {{count}} of {{total}} tries “{{sound}}” was left out",
+    "check": "Sound check: {{level}}, {{correct}} of {{total}}",
+    "empty": "No sound data yet. Try the sound check or Today's lesson.",
+    "disclaimer": "These are the app's notes from the child's recordings, not a diagnosis. A speech therapist gives the real assessment."
   }
 }
