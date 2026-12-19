@@ -27,6 +27,7 @@ import { RecordButton, type RecordPhase } from '@/components/RecordButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SoundCheckSummary } from '@/components/SoundCheckSummary';
 import { ParentDetails, WordSounds } from '@/components/SoundResult';
+import { SpeechBubble } from '@/components/SpeechBubble';
 import { Stars } from '@/components/Stars';
 import { DAILY_ROUNDS, dayStreak, lessonStars } from '@/content/daily-lesson';
 import { type PronunciationItem, type PronunciationTypeId } from '@/content/pronunciation-word-bank';
@@ -50,7 +51,9 @@ import {
   summarizeSession,
   type ItemResult,
 } from '@/utils/session-summary';
-import { buildSoundBreakdown } from '@/utils/sound-breakdown';
+import { coachLine, trySlip, type CoachLine } from '@/utils/ra-coach';
+import { buildSoundBreakdown, cyrillicLabel } from '@/utils/sound-breakdown';
+import { mistakeKind, mistakeTip, soundFamily } from '@/utils/sound-mistake';
 
 export default function PronunciationSessionScreen() {
   const { t } = useTranslation();
@@ -83,6 +86,9 @@ export default function PronunciationSessionScreen() {
   // "Today's lesson": which run this is, and the right and all tries of the finished runs.
   const [round, setRound] = useState(1);
   const [tally, setTally] = useState({ correct: 0, total: 0 });
+  // Ra's line after the last try, and how the tries have gone so far (outside the sound check).
+  const [coach, setCoach] = useState<CoachLine | null>(null);
+  const coachRun = useRef({ rightInRow: 0, missesInRow: 0, lastMiss: false, turn: 0 });
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -196,6 +202,7 @@ export default function PronunciationSessionScreen() {
       const isCorrect = parsed?.isCorrect ?? false;
       const accuracy = typeof parsed?.accuracy === 'number' ? parsed.accuracy : null;
       setResults((prev) => ({ ...prev, [index]: { isCorrect, accuracy } }));
+      setCoach(isCheck ? null : nextCoachLine(parsed, isCorrect));
       setPhase('result');
     } catch (err) {
       if (!isMounted.current) {
@@ -217,6 +224,30 @@ export default function PronunciationSessionScreen() {
       );
       setPhase('idle');
     }
+  }
+
+  /** Ra's line for this try; also moves the counts of right tries and misses in a row. */
+  function nextCoachLine(parsed: PronunciationFeedback | null, isCorrect: boolean): CoachLine {
+    const run = coachRun.current;
+    const afterMiss = run.lastMiss;
+    run.rightInRow = isCorrect ? run.rightInRow + 1 : 0;
+    run.missesInRow = isCorrect ? 0 : run.missesInRow + 1;
+    run.lastMiss = !isCorrect;
+    const turn = run.turn;
+    run.turn += 1;
+    const soundId = item?.targetSound ?? parsed?.target?.sound ?? null;
+    const slip = isCorrect || !soundId ? null : trySlip(parsed);
+    return coachLine({
+      isCorrect,
+      rightInRow: run.rightInRow,
+      missesInRow: run.missesInRow,
+      afterMiss,
+      sound: soundId ? (getSoundPractice(lang, soundId)?.label ?? soundId) : null,
+      slip,
+      heardLabel: (ipa) => cyrillicLabel(ipa, lang),
+      tip: slip && soundId ? mistakeTip(soundFamily(soundId), mistakeKind(slip.heard)) : null,
+      turn,
+    });
   }
 
   function handleRecordPress() {
@@ -596,6 +627,15 @@ export default function PronunciationSessionScreen() {
             </View>
           </View>
 
+          {coach ? (
+            <SpeechBubble tone="sun" style={styles.coachBubble}>
+              <Text style={styles.coachText} accessibilityLiveRegion="polite">
+                {t(coach.key, coach.values)}
+              </Text>
+              {coach.tipKey ? <Text style={styles.coachTip}>{t(coach.tipKey)}</Text> : null}
+            </SpeechBubble>
+          ) : null}
+
           {feedback ? (
             <ParentDetails feedback={feedback} breakdown={breakdown} transcript={transcript} />
           ) : null}
@@ -757,6 +797,17 @@ const styles = StyleSheet.create({
   },
   resultHeadline: {
     ...type.h2,
+    color: colors.ink,
+  },
+  coachBubble: {
+    gap: 6,
+  },
+  coachText: {
+    ...type.bodyStrong,
+    color: colors.ink,
+  },
+  coachTip: {
+    ...type.body,
     color: colors.ink,
   },
   resultButtons: {

@@ -325,6 +325,13 @@ check; Kazakh and Japanese have no checked table yet, so they never get the hint
 sounds, says it is not a diagnosis, and "Find a speech therapist" opens the Therapists tab. The rule
 is `specialistHint` in `mobile/src/content/sound-check.ts`; no backend change.
 
+**Ra as a coach.** After each try in a practice, Ra says one short line under the result: praise
+(the lines take turns), a cheer when a word comes out right after a miss, a count every third right
+try in a row, or after a miss what came out instead ("Oops, “r” sounded like “w”.") with one tip for
+the tongue or lips, picked like the profile's mistake tips. After three misses in a row Ra suggests a
+short rest. Only ready phrases in the four languages, no AI and no keys; Ra stays quiet during the
+sound check. The rules are in `mobile/src/utils/ra-coach.ts`.
+
 #### Russian and Kazakh
 
 Every word the app uses (AAC cards, "Words" and "Picture" lists) is in a word list:

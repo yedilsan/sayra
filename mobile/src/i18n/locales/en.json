@@ -282,5 +282,36 @@
     "note": "This is not a diagnosis. A speech therapist can listen and tell you how to help.",
     "find": "Find a speech therapist",
     "sound": "“{{sound}}”"
+  },
+  "coach": {
+    "praise0": "Hooray, you did it!",
+    "praise1": "What a great sound!",
+    "praise2": "Well done, keep going!",
+    "praise3": "Super! One more?",
+    "streak": "{{count}} in a row! You are a champion!",
+    "fixed": "There it is! See, you can do it!",
+    "heard": "Oops, “{{sound}}” sounded like “{{heard}}”.",
+    "dropped": "Oops, the “{{sound}}” went hiding.",
+    "tryAgain0": "Almost! Let’s try again.",
+    "tryAgain1": "One more time, I believe in you!",
+    "tryAgain2": "Say it slowly, slowly.",
+    "rest": "Let’s rest a little and stretch your tongue, then try again.",
+    "tips": {
+      "rToL": "Lift your tongue tip up behind your top teeth and growl like a tiger cub!",
+      "rToW": "Keep your lips still and lift your tongue!",
+      "rThroat": "Try to growl with your tongue tip, not your throat.",
+      "lToW": "Smile and press your tongue to your top teeth.",
+      "lToY": "Press your tongue tip to your top teeth: “lll”.",
+      "sToSh": "Smile, hide your tongue behind your bottom teeth and blow a cool breeze.",
+      "sToTh": "Hide your tongue behind your teeth, like a little fence.",
+      "sToT": "Blow long and slow, like air from a balloon: “sss”.",
+      "shToS": "Make your tongue a little cup, lift it up, and push your lips out.",
+      "chToTs": "Lips forward, tongue up, say it softly.",
+      "chToSh": "Say it short, like a sneeze: “ch!”",
+      "thToF": "Put your tongue tip between your teeth and blow.",
+      "kToK": "Say it deeper, from your throat.",
+      "dropped": "Say the word slowly and stretch this sound.",
+      "general": "Say it slowly, slowly. You can do it!"
+    }
   }
 }
