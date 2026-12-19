@@ -318,6 +318,13 @@ note that these are the app's notes, not a diagnosis. It is built on the phone f
 already loads (`mobile/src/utils/parent-report.ts`); no backend change. Recordings are not part of
 it yet.
 
+**"It may be worth seeing a speech therapist".** A soft hint on the Pronunciation screen and in
+the profile, only when the newest sound check and one at least a week before it both found a sound
+not clear that most children of the child's age already say clearly (the age table of the sound
+check; Kazakh and Japanese have no checked table yet, so they never get the hint). It names the
+sounds, says it is not a diagnosis, and "Find a speech therapist" opens the Therapists tab. The rule
+is `specialistHint` in `mobile/src/content/sound-check.ts`; no backend change.
+
 #### Russian and Kazakh
 
 Every word the app uses (AAC cards, "Words" and "Picture" lists) is in a word list:

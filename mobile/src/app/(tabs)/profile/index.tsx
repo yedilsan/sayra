@@ -13,6 +13,7 @@ import { Icon } from '@/components/Icon';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { SettingsToggle } from '@/components/SettingsToggle';
 import { SoundProgressCard } from '@/components/SoundProgressCard';
+import { SpecialistHintCard } from '@/components/SpecialistHintCard';
 import { TextField } from '@/components/TextField';
 import { WeeklyBarChart } from '@/components/WeeklyBarChart';
 import { useChildren } from '@/hooks/useChildren';
@@ -136,6 +137,8 @@ export default function ProfileScreen() {
               {showSounds ? (
                 <SoundProgressCard progress={summary?.soundProgress} lang={practiceLang} />
               ) : null}
+
+              <SpecialistHintCard lang={practiceLang} />
 
               <Pressable
                 onPress={() => router.push('/report')}

@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CategoryTile } from '@/components/CategoryTile';
 import type { IconName } from '@/components/Icon';
 import { Mascot } from '@/components/Mascot';
+import { SpecialistHintCard } from '@/components/SpecialistHintCard';
 import { SpeechBubble } from '@/components/SpeechBubble';
 import { DAILY_ROUNDS } from '@/content/daily-lesson';
 import { PRONUNCIATION_TYPE_IDS, type PronunciationTypeId } from '@/content/pronunciation-word-bank';
@@ -63,6 +64,7 @@ export default function PronunciationTypesScreen() {
       </View>
 
       <View style={styles.list}>
+        <SpecialistHintCard lang={lang} />
         {soundSteps && daily.sound ? (
           // Today's lesson: one sound a day, with a warm-up, on the child's own step.
           <CategoryTile
